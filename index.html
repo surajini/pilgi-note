@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>필기 노트</title>
+<title>수밍노트</title>
 <meta name="claude:search" content="굿노트처럼 손글씨로 필기하는 디지털 노트 앱입니다. 펜, 형광펜, 지우개로 빈 종이·줄 노트·모눈 노트나 불러온 PDF 위에 쓰고, 여러 노트와 페이지를 관리하고 PDF로 내보냅니다. 태블릿과 스마트폰 브라우저에서 스타일러스나 손가락으로 씁니다.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#24262b" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="필기 노트">
+<meta name="apple-mobile-web-app-title" content="수밍노트">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -49,6 +49,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .meta div{flex:1}.meta b{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .meta span{font-size:13px;color:var(--mute)}
 .meta .ib{width:36px;height:36px;margin:-6px -8px 0 0;color:var(--mute)}
+.lk{border:0;background:none;padding:8px 0;color:var(--acc);text-decoration:underline}.box a{color:var(--acc)}
 .empty,.note{max-width:1240px;margin:0 auto;padding:0 20px 32px;color:var(--mute);font-size:13px}
 </style>
 <section id="lib">
@@ -56,13 +57,14 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <div><h1>내 노트</h1><p>펜으로 쓰고, PDF 위에 필기하고, PDF로 저장하세요.</p></div>
     <div class="acts">
       <button id="bInst" class="btn" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h10v18H7zM12 7v7M9 11.5l3 3 3-3"/></svg>앱 설치</button>
+      <button id="bSync" class="btn" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5a4.3 4.3 0 01-.5 8.5M12 20v-8M9 14.5l3-3 3 3"/></svg><span id="syT"></span></button>
       <button id="bBackup" class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h16v5H4zM5 9v11h14V9M12 11v6M9.5 14.5L12 17l2.5-2.5"/></svg>백업</button>
       <label class="btn" tabindex="0"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 14l3 3 3-3M12 10v7"/></svg>PDF 불러오기<input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
       <button id="bNew" class="btn pri"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 노트</button>
     </div>
   </header>
   <div id="grid"></div>
-  <p class="note">노트는 지금 쓰는 기기에만 저장되고, 다른 기기와 동기화되지 않아요. 앱을 지우면 노트도 사라지니 백업해 두세요. <span id="bkInfo"></span></p>
+  <p class="note"><span id="noteT">노트는 지금 쓰는 기기에만 저장돼요. 앱을 지우면 노트도 사라지니 백업해 두세요.</span> <span id="bkInfo"></span><br><span id="syInfo"></span></p>
   <input id="bkFile" type="file" hidden>
 </section>
 
@@ -233,8 +235,8 @@ $('#grid').addEventListener('click',async e=>{
   if(e.target.closest('[data-open]'))openNb(id);
   else if(e.target.closest('[data-del]')){
     const n=nbs.find(x=>x.id===id);
-    const ok=await ask(`<h2>노트 삭제</h2><p>‘${esc(n.title)}’ 노트를 지울까요? 되돌릴 수 없어요.</p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">삭제</button></div>`);
-    if(ok){nbs=nbs.filter(x=>x!==n);n.pages.forEach(p=>imgs.delete(p.id));await dbDel(id);renderLib()}
+    const ok=await ask(`<h2>노트 삭제</h2><p>‘${esc(n.title)}’ 노트를 지울까요? ${gd.on?'동기화하는 다른 기기에서도 지워지고, ':''}되돌릴 수 없어요.</p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">삭제</button></div>`);
+    if(ok){nbs=nbs.filter(x=>x!==n);n.pages.forEach(p=>imgs.delete(p.id));await dbDel(id);renderLib();syDeleted(id)}
   }
 });
 
@@ -324,8 +326,8 @@ function openNb(id){
   buildPages();sc.scrollTop=0;sc.scrollLeft=0;updInfo();updBtns();
 }
 function flush(){if(cur&&saveT){clearTimeout(saveT);saveT=0;dbPut(cur)}}
-function save(){if(!cur)return;cur.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(()=>{saveT=0;dbPut(cur)},500)}
-$('#bBack').onclick=()=>{flush();sel=null;io.disconnect();views.forEach(release);views.clear();box.innerHTML='';cur=null;$('#ed').hidden=true;$('#lib').hidden=false;renderLib()};
+function save(){if(!cur)return;cur.updated=Date.now();syLater();clearTimeout(saveT);saveT=setTimeout(()=>{saveT=0;dbPut(cur)},500)}
+$('#bBack').onclick=()=>{flush();sel=null;io.disconnect();views.forEach(release);views.clear();box.innerHTML='';cur=null;$('#ed').hidden=true;$('#lib').hidden=false;renderLib();sync()};
 $('#title').addEventListener('input',e=>{cur.title=e.target.value.trim()||'제목 없음';save()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 addEventListener('pagehide',flush);
@@ -632,7 +634,7 @@ $('#bBackup').onclick=async()=>{
   if(k==='in'){$('#bkFile').click();return}
   if(k!=='out')return;
   if(!nbs.length){toast('백업할 노트가 없어요.');return}
-  const d=new Date(),z=n=>String(n).padStart(2,'0'),name=`필기노트-백업-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.pilgi`;
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),name=`수밍노트-백업-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.pilgi`;
   try{
     const blob=packNotes(nbs),dl=await getDl();
     if(dl)await dl.save({filename:name,data:blob});else if(!await saveFile(name,blob,'백업 파일이'))return;
@@ -653,10 +655,190 @@ $('#bkFile').addEventListener('change',async e=>{
     const o=old.get(n.id);if(o)for(const p of o.pages){imgs.delete(p.id);for(const c of p.clips||[])imgs.delete(c.id)}
     nbs=nbs.filter(x=>x.id!==n.id);nbs.push(n);
   }
-  busy('');renderLib();
+  busy('');renderLib();sync();
   const all=add.length+upd.length;toast(ok===all?`노트 ${ok}권을 되살렸어요.`:`${all}권 중 ${ok}권만 저장했어요. 저장 공간을 확인해 주세요.`);
 });
 showBk();
+
+/* ---------- 구글 드라이브 동기화 ----------
+   각자 자기 드라이브의 '수밍노트' 폴더에 저장한다. 권한은 drive.file(이 앱이 만든 파일만).
+   노트 = JSON 파일 하나(k=note) + 이미지 묶음(k=img, 한 번 올리면 안 바뀜). 파일 정보는 appProperties에 둔다.
+   rev: 올릴 때마다 새로 만드는 값. 마지막으로 본 rev와 다르면 드라이브가, updated가 다르면 이 기기가 바뀐 것이다.
+   둘 다 바뀌었으면 드라이브 것을 받고 이 기기 것은 사본으로 남긴다. 지운 노트는 del=1인 빈 파일로 남겨 다른 기기에 알린다. */
+const GID='790128953211-m3g3u72lit86sgijknjntbv9e82m4gme.apps.googleusercontent.com'; // 구글 OAuth 클라이언트 ID(비밀 값 아님). 비어 있으면 동기화 버튼을 숨긴다.
+const GSCOPE='https://www.googleapis.com/auth/drive.file',GAPI='https://www.googleapis.com/',SYNC_ON=!!GID&&!window.claude;
+const FIELDS='id,name,createdTime,trashed,appProperties',BUNDLE=16e6;
+let gd=ls.get('gd',{}),sdb=null,syT=0,syRun=null,syAgain=false,syMsg='';
+const sy=new Map(); // 노트 id → {id, fid, rev, upd, refs, pend?, pendUpd?, del?}
+const setGd=o=>{Object.assign(gd,o);ls.set('gd',gd);syUI()};
+const hasTok=()=>!!gd.tok&&gd.exp>Date.now()+60000;
+function openSdb(){return new Promise(r=>{try{const q=indexedDB.open('pilgi-sync',1);q.onupgradeneeded=()=>q.result.createObjectStore('st',{keyPath:'id'});q.onerror=()=>r();q.onsuccess=()=>{sdb=q.result;const a=sdb.transaction('st').objectStore('st').getAll();a.onsuccess=()=>{for(const s of a.result)sy.set(s.id,s);r()};a.onerror=()=>r()}}catch(e){r()}})}
+function sdo(fn){if(!sdb)return Promise.resolve();return new Promise(r=>{try{const t=sdb.transaction('st','readwrite');fn(t.objectStore('st'));t.oncomplete=t.onerror=t.onabort=()=>r()}catch(e){r()}})}
+const setSt=s=>{sy.set(s.id,s);return sdo(o=>o.put(s))};
+const delSt=id=>{sy.delete(id);return sdo(o=>o.delete(id))};
+
+function syUI(){
+  const b=$('#bSync');if(!SYNC_ON)return;b.hidden=false;
+  $('#syT').textContent=!gd.on?'드라이브 연결':syRun?'동기화 중…':hasTok()?'동기화':'다시 연결';
+  const t=gd.last&&new Date(gd.last),last=t?`마지막 동기화 ${fmt(t)} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`:'';
+  $('#noteT').textContent=gd.on?'노트는 이 기기와 구글 드라이브에 저장돼요.':'노트는 지금 쓰는 기기에만 저장돼요. 앱을 지우면 노트도 사라지니 드라이브에 연결하거나 백업해 두세요.';
+  $('#syInfo').innerHTML=gd.on?[esc(gd.email||''),last,esc(syMsg||(hasTok()||syRun?'':'연결이 만료됐어요. ‘다시 연결’을 누르면 이어서 동기화해요.')),'<button id="syOff" class="lk">연결 해제</button>'].filter(Boolean).join(' · '):'';
+}
+async function gLogin(){
+  if(!navigator.onLine){toast('인터넷에 연결한 다음 다시 눌러 주세요.');return}
+  flush();const state=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');ls.set('gdState',state);
+  location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GID,redirect_uri:new URL('./',location).href,response_type:'token',scope:GSCOPE,state,...(gd.on&&gd.email?{login_hint:gd.email}:{prompt:'select_account'})});
+}
+/* 구글에서 돌아왔을 때 주소의 # 뒤에 담긴 결과를 읽고 바로 지운다 */
+async function gReturn(){
+  const h=new URLSearchParams(location.hash.slice(1));if(!h.has('state'))return;
+  history.replaceState(null,'',location.pathname);
+  const want=ls.get('gdState','');ls.set('gdState','');
+  if(!want||h.get('state')!==want){toast('로그인을 확인하지 못했어요. 다시 연결해 주세요.');return}
+  if(h.get('error')||!h.get('access_token')){toast('드라이브 연결을 취소했어요.');return}
+  if(!(h.get('scope')||'').split(' ').includes(GSCOPE)){toast('드라이브 권한을 허용해야 동기화할 수 있어요.');return}
+  const old=gd.email,tok=h.get('access_token'),exp=Date.now()+(+h.get('expires_in')||3600)*1000;
+  Object.assign(gd,{tok,exp});let email='';
+  try{email=(await(await gf('drive/v3/about?fields=user(emailAddress)')).json()).user.emailAddress||''}catch(e){setGd({tok:''});toast('드라이브에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.');return}
+  if(old&&email!==old){
+    if(!await ask(`<h2>다른 계정이에요</h2><p>전에는 ${esc(old)} 계정에 연결했어요. 계속하면 이 기기의 모든 노트가 ${esc(email)} 드라이브에도 저장돼요.</p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">계속</button></div>`)){setGd({tok:'',on:false});return}
+    for(const id of [...sy.keys()])await delSt(id);gd.last=0;
+  }
+  setGd({on:true,email});
+}
+
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function gf(path,opt={},tries=3){
+  for(let i=1;;i++){
+    const res=await fetch(path.startsWith('http')?path:GAPI+path,{...opt,headers:{Authorization:'Bearer '+gd.tok,...opt.headers}});
+    if(res.ok)return res;
+    let why='';try{why=(await res.json()).error.errors[0].reason||''}catch(e){}
+    if(i<tries&&(res.status===429||res.status>=500||/rateLimit/i.test(why))){await nap(800*2**i);continue}
+    if(res.status===401)setGd({tok:''});
+    throw Object.assign(new Error('drive '+res.status+' '+why),{status:res.status,why});
+  }
+}
+async function gUp(meta,blob,fid){
+  const s=await gf('upload/drive/v3/files'+(fid?'/'+fid:'')+'?uploadType=resumable&fields='+FIELDS,{method:fid?'PATCH':'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':blob.type},body:JSON.stringify(meta)});
+  return(await gf(s.headers.get('Location'),{method:'PUT',body:blob},1)).json();
+}
+async function gList(){
+  const out=[];let t='';
+  do{const d=await(await gf('drive/v3/files?'+new URLSearchParams({q:'trashed=false',pageSize:1000,orderBy:'createdTime',fields:`nextPageToken,files(${FIELDS})`,...(t?{pageToken:t}:{})}))).json();out.push(...d.files);t=d.nextPageToken}while(t);
+  return out;
+}
+const gGet=async fid=>{try{const f=await(await gf(`drive/v3/files/${fid}?fields=${FIELDS}`)).json();return f.trashed?null:f}catch(e){if(e.status===404)return null;throw e}};
+const ap=f=>f.appProperties||{};
+const fname=n=>(n.title||'노트').replace(/[\\/:*?"<>|]/g,' ').trim()||'노트';
+const imgsOf=n=>n.pages.flatMap(p=>[...(p.img?[{id:p.id,b:p.img}]:[]),...(p.clips||[]).map(c=>({id:c.id,b:c.img}))]);
+const pristine=n=>n.title==='첫 노트'&&n.updated-n.created<1000&&n.pages.every(p=>!p.strokes.length&&!p.img&&!(p.clips||[]).length);
+async function keep(n){if(!await dbPut(n)&&idb)throw Object.assign(new Error('storage'),{why:'local'})}
+
+async function syPush(x,n,r,st){
+  let s={id:n.id,...(st||{}),refs:{...(st&&st.refs)}};delete s.del;
+  const need=imgsOf(n).filter(i=>!s.refs[i.id]||!x.have.has(s.refs[i.id].f));
+  while(need.length){
+    const part=[];let size=0;while(need.length&&(!part.length||size+need[0].b.size<=BUNDLE)){size+=need[0].b.size;part.push(need.shift())}
+    const f=await gUp({name:fname(n)+' (이미지)',parents:[x.folder],appProperties:{k:'img',nid:n.id}},new Blob(part.map(i=>i.b),{type:'application/octet-stream'}));
+    x.have.add(f.id);let o=0;for(const i of part){s.refs[i.id]={f:f.id,o,n:i.b.size,t:i.b.type};o+=i.b.size}
+    await setSt(s);
+  }
+  if(r){const now=await gGet(r.id);if(!now||ap(now).rev!==ap(r).rev){syAgain=true;return}}
+  if(imgsOf(n).some(i=>!s.refs[i.id])||!nbs.includes(n)){syAgain=true;return}  // 올리는 사이에 바뀜
+  const rev=uid(),upd=n.updated,refs={};for(const i of imgsOf(n))refs[i.id]=s.refs[i.id];
+  const js=JSON.stringify({v:1,rev,refs,note:{...n,pages:n.pages.map(p=>{const q={...p};if(p.img)q.img=1;if(p.clips)q.clips=p.clips.map(c=>({...c,img:1}));return q})}});
+  await setSt({...s,pend:rev,pendUpd:upd});
+  const meta={name:fname(n)+'.json',appProperties:{k:'note',nid:n.id,rev,upd:String(upd),del:'0'}};if(!r)meta.parents=[x.folder];
+  const f=await gUp(meta,new Blob([js],{type:'application/json'}),r&&r.id);
+  await setSt({id:n.id,fid:f.id,rev,upd,refs,...(nbs.some(y=>y.id===n.id)?{}:{del:true})}); // 올리는 사이에 지웠으면 다음에 드라이브에서도 지운다
+}
+async function syPull(x,r,n,copy){
+  const at=n&&n.updated,d=await(await gf(`drive/v3/files/${r.id}?alt=media`)).json(),nb=d.note;
+  if(d.v!==1||!nb||nb.id!==ap(r).nid||!Array.isArray(nb.pages)||!nb.pages.length||nb.pages.some(p=>!Array.isArray(p.strokes)))throw new Error('format');
+  const here=new Map(n?imgsOf(n).map(i=>[i.id,i.b]):[]),files=new Map();
+  const get=async id=>{
+    if(here.has(id))return here.get(id);const q=d.refs[id];if(!q)throw new Error('ref');
+    if(!files.has(q.f))files.set(q.f,await(await gf(`drive/v3/files/${q.f}?alt=media`)).blob());
+    const b=files.get(q.f);if(q.o+q.n>b.size)throw new Error('cut');
+    return new Blob([await b.slice(q.o,q.o+q.n).arrayBuffer()],{type:q.t});
+  };
+  for(const p of nb.pages){if(p.img)p.img=await get(p.id);for(const c of p.clips||[])c.img=await get(c.id)}
+  if(n?(cur===n||n.updated!==at||!nbs.includes(n)):nbs.some(y=>y.id===nb.id)){syAgain=cur!==n;return}  // 받는 사이에 바뀜
+  if(n&&copy){const c={...n,id:uid(),title:(n.title+' (사본)').slice(0,60)};await keep(c);nbs.push(c);x.copies++;syAgain=true}
+  await keep(nb);nbs=nbs.filter(y=>y.id!==nb.id);nbs.push(nb);x.pulled++;
+  await setSt({id:nb.id,fid:r.id,rev:d.rev,upd:nb.updated,refs:d.refs});
+}
+async function syNote(x,id){
+  const n=nbs.find(y=>y.id===id);let r=x.notes.get(id)||null,st=sy.get(id)||null;
+  if(!r&&st&&st.fid)r=await gGet(st.fid);
+  const rev=r&&ap(r).rev,dead=r&&ap(r).del==='1';
+  if(!n){
+    if(st&&st.del){
+      if(r&&!dead&&rev===st.rev){
+        await gUp({name:ap(r).nid+' (삭제됨).json',appProperties:{rev:uid(),del:'1'}},new Blob(['{}'],{type:'application/json'}),r.id);
+        for(const f of x.files)if(ap(f).k==='img'&&ap(f).nid===id)await gf('drive/v3/files/'+f.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"trashed":true}'});
+        return delSt(id);
+      }
+      if(!r||dead)return delSt(id);
+    }
+    if(r&&!dead)return syPull(x,r,null);
+    return;
+  }
+  if(st&&st.del)st=null;
+  if(st&&st.pend&&st.pend===rev)st={id,fid:r.id,rev,upd:st.pendUpd,refs:st.refs}; // 올리기는 됐는데 응답을 못 받았던 경우
+  if(!r)return pristine(n)?0:syPush(x,n,null,st);
+  const known=st&&st.rev&&st.fid===r.id;
+  if(dead){
+    if(!known||st.upd!==n.updated)return syPush(x,n,r,st);
+    if(cur===n)return;
+    nbs=nbs.filter(y=>y!==n);await dbDel(id);x.pulled++;return delSt(id);
+  }
+  const mine=!known||st.upd!==n.updated,theirs=!known||st.rev!==rev;
+  if(mine&&!theirs)return syPush(x,n,r,st);
+  if(theirs&&cur!==n)return syPull(x,r,n,mine&&ap(r).upd!==String(n.updated));
+}
+async function syAll(){
+  const x={files:await gList(),notes:new Map(),pulled:0,copies:0,bad:0};
+  x.have=new Set(x.files.map(f=>f.id));
+  for(const f of x.files)if(ap(f).k==='note'&&!x.notes.has(ap(f).nid))x.notes.set(ap(f).nid,f);
+  x.folder=x.files.find(f=>ap(f).k==='folder')?.id||(await(await gf('drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'수밍노트',mimeType:'application/vnd.google-apps.folder',appProperties:{k:'folder'}})})).json()).id;
+  try{
+    for(const id of new Set([...nbs.map(n=>n.id),...x.notes.keys(),...sy.keys()])){
+      try{await syNote(x,id)}catch(e){if(e.status===401||e.status===403||e.why==='local'||e instanceof TypeError)throw e;x.bad++;console.warn('sync',id,e)}
+    }
+    if(x.pulled)for(const n of nbs.filter(y=>pristine(y)&&!sy.has(y.id)&&y!==cur)){if(nbs.length<2)break;nbs=nbs.filter(y=>y!==n);await dbDel(n.id)}
+  }finally{if(x.pulled&&!cur)renderLib()}
+  return x;
+}
+function sync(manual){
+  clearTimeout(syT);if(!SYNC_ON||!gd.on||!hasTok()||!navigator.onLine){syUI();if(manual&&!navigator.onLine)toast('인터넷에 연결되면 동기화할게요.');return}
+  if(syRun){syAgain=true;return syRun}
+  const go=async()=>{
+    let copies=0;syMsg='';
+    try{
+      for(let i=0;i<3;i++){syAgain=false;const x=await syAll();copies+=x.copies;syMsg=x.bad?`노트 ${x.bad}권을 동기화하지 못했어요`:'';if(!syAgain)break}
+      gd.last=Date.now();if(syAgain)syT=setTimeout(sync,20000);
+      if(copies)toast(`두 기기에서 함께 고친 노트가 있어 사본 ${copies}권을 남겼어요.`);else if(manual)toast(syMsg||'동기화했어요.');
+    }catch(e){
+      syMsg=e.status===401?'':e.why==='storageQuotaExceeded'?'구글 드라이브 저장 공간이 부족해요':e.why==='local'?'이 기기의 저장 공간이 부족해요':'동기화하지 못했어요. 다음에 다시 할게요';
+      if(manual)toast(syMsg||'연결이 만료됐어요. 다시 연결해 주세요.');console.warn('sync',e);
+    }
+  };
+  syRun=(navigator.locks?navigator.locks.request('pilgi-sync',{ifAvailable:true},l=>l&&go()):go()).finally(()=>{syRun=null;setGd({})});
+  syUI();return syRun;
+}
+function syLater(){if(gd.on){clearTimeout(syT);syT=setTimeout(sync,20000)}}
+async function syDeleted(id){const s=sy.get(id);if(s&&(s.fid||s.pend))await setSt({id,fid:s.fid,rev:s.rev,del:true});else if(s)await delSt(id);sync()}
+$('#bSync').onclick=async()=>{
+  if(gd.on)return hasTok()?sync(true):gLogin();
+  if(await ask('<h2>구글 드라이브 연결</h2><p>내 구글 계정으로 로그인하면 노트가 내 드라이브의 ‘수밍노트’ 폴더에 저장돼요. 다른 기기에서도 같은 계정으로 연결하면 노트를 이어서 쓸 수 있어요.</p><p>이 기기에 있는 노트도 모두 올라가요. 앱은 자기가 만든 파일만 볼 수 있어요. <a href="privacy.html" target="_blank">개인정보 안내</a></p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">구글로 로그인</button></div>'))gLogin();
+};
+$('#syInfo').onclick=async e=>{
+  if(e.target.id!=='syOff')return;
+  if(await ask('<h2>연결 해제</h2><p>이 기기에서 동기화를 멈춰요. 이 기기와 드라이브에 있는 노트는 그대로 남아요.</p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">연결 해제</button></div>')){syMsg='';setGd({on:false,tok:''})}
+};
+addEventListener('online',()=>sync());
+document.addEventListener('visibilitychange',()=>sync());
 
 /* ---------- 앱 설치(PWA) ---------- */
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -670,7 +852,7 @@ if(!window.claude){
 }
 $('#bInst').onclick=async()=>{
   if(instEv){const e=instEv;instEv=null;$('#bInst').hidden=true;e.prompt();return}
-  await ask('<h2>홈 화면에 설치</h2><p>1. Safari의 공유 버튼을 누르세요.<br>2. ‘홈 화면에 추가’를 고르세요.<br>3. 이제 홈 화면의 필기 노트 아이콘으로 여세요.</p><p>설치한 앱과 Safari는 노트를 따로 저장해요. 먼저 설치한 다음 앱에서 필기를 시작하세요.</p><div class="row"><button class="btn pri" data-v="1">확인</button></div>');
+  await ask('<h2>홈 화면에 설치</h2><p>1. Safari의 공유 버튼을 누르세요.<br>2. ‘홈 화면에 추가’를 고르세요.<br>3. 이제 홈 화면의 수밍노트 아이콘으로 여세요.</p><p>설치한 앱과 Safari는 노트를 따로 저장해요. 먼저 설치한 다음 앱에서 필기를 시작하세요.</p><div class="row"><button class="btn pri" data-v="1">확인</button></div>');
 };
 
 /* ---------- 시작 ---------- */
@@ -681,6 +863,7 @@ $('#bInst').onclick=async()=>{
   nbs=await dbAll();
   if(!nbs.length){const nb={id:uid(),title:'첫 노트',created:Date.now(),updated:Date.now(),pages:[{id:uid(),bg:'lined',w:PW,h:PH,strokes:[]},{id:uid(),bg:'grid',w:PW,h:PH,strokes:[]}]};nbs.push(nb);await dbPut(nb)}
   renderLib();
+  if(SYNC_ON){await openSdb();await gReturn();syUI();sync()}
 })();
 }
 </script>
