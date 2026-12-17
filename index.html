@@ -170,7 +170,8 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .selbar{position:absolute;left:0;top:-54px;pointer-events:auto;display:flex;background:#1d1e22;border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .selbox.low .selbar{top:auto;bottom:-62px}.selbox.in .selbar{top:8px;bottom:auto}
 .selbar .sc{padding:0 11px}.selbar i{display:block;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
-.tedit{touch-action:auto;position:absolute;margin:0;padding:0;border:0;outline:1.5px dashed var(--acc);outline-offset:4px;background:rgba(255,255,255,.85);font-family:"Noto Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.tedit:focus-visible{outline:1.5px dashed var(--acc)}
+.writing .pgs,.writing .pg{touch-action:auto}   /* 글자 상자를 여는 동안은 종이의 터치 막기를 풀어야 아이패드 손글씨 입력이 상자에 닿는다 */
+.tedit{-webkit-user-select:text;user-select:text;touch-action:auto;position:absolute;margin:0;padding:0;border:0;outline:1.5px dashed var(--acc);outline-offset:4px;background:rgba(255,255,255,.85);font-family:"Noto Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.tedit:focus-visible{outline:1.5px dashed var(--acc)}
 .selbar button{border:0;background:transparent;color:#fff;font-size:14px;min-height:44px;padding:0 16px;white-space:nowrap}
 .pv{display:block;max-width:100%;max-height:220px;margin:0 auto 4px;border:1px solid var(--line);background:#fff}
 </style>
@@ -953,20 +954,24 @@ function selUI(){
 function selMenu(cols){
   const bar=document.querySelector('.selbar'),ink=sel.ss.some(s=>s.t==='pen')||sel.ts.length;
   bar.innerHTML=cols?(ink?COL.pen:COL.hl).map(c=>`<button data-c="${c}" class="sc" style="--c:${c}" aria-label="색 ${c}"><i></i></button>`).join('')+'<button data-a="menu" aria-label="닫기">✕</button>'
-    :`${sel.ss.filter(s=>s.t==='pen').length>1?'<button data-a="tidy">다듬기</button>':''}<button data-a="copy">복사</button><button data-a="dup">복제</button>${ink||sel.ss.length?'<button data-a="col">색</button>':''}<button data-a="del">삭제</button>`;
+    :`${sel.ss.filter(s=>s.t==='pen').length>1?'<button data-a="tidy">다듬기</button><button data-a="dir">방향</button>':''}<button data-a="copy">복사</button><button data-a="dup">복제</button>${ink||sel.ss.length?'<button data-a="col">색</button>':''}<button data-a="del">삭제</button>`;
   bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.c)recolor(b.dataset.c,ink);else({tidy:tidySel,copy:copySel,dup:dupSel,col:()=>{selMenu(true);selUI()},menu:()=>{selMenu();selUI()},del:delSel})[b.dataset.a]()}}
+    if(b.dataset.c)recolor(b.dataset.c,ink);else({tidy:()=>tidySel(),dir:()=>{dirWait=true;toast('글씨를 놓을 방향으로 선을 그으세요.',4000)},copy:copySel,dup:dupSel,col:()=>{selMenu(true);selUI()},menu:()=>{selMenu();selUI()},del:delSel})[b.dataset.a]()}}
 /* 필체 다듬기: 고른 손글씨의 모양은 그대로 두고 줄을 가지런히 한다.
    1) 세로로 겹치는 획끼리 줄로 묶고, 2) 줄 안에서 가로로 겹치는 획끼리 글자로 묶는다.
    3) 큰 글자 가운데를 지나는 직선만큼 줄을 돌려 수평으로, 4) 큰 글자를 줄 가운데로 70% 옮기고 크기 차이를 줄인다.
    작은 것(점, 지수, 첨자)은 크기를 바꾸지 않고 가장 가까운 큰 글자와 함께 움직인다. 실행 취소는 옮기기와 같다(tf) */
-function tidySel(){
-  const ss=sel.ss.filter(s=>s.t==='pen');if(ss.length<2)return;
+let dirWait=false;
+function tidySel(target){
+  dirWait=false;const ss=sel.ss.filter(s=>s.t==='pen');if(ss.length<2)return;
   const bb=p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=3){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}return{x1:a,y1:b,x2:c,y2:d}};
   const join=(it,k1,k2,gap)=>{it.sort((a,b)=>a.b[k1]-b.b[k1]);const g=[];for(const o of it){const l=g[g.length-1];if(l&&o.b[k1]<l.e-gap){l.m.push(o);l.e=Math.max(l.e,o.b[k2])}else g.push({m:[o],e:o.b[k2]})}return g.map(x=>x.m)};
   const box=m=>{const b={x1:1e9,y1:1e9,x2:-1e9,y2:-1e9};for(const o of m){const q=bb(o.st.p);b.x1=Math.min(b.x1,q.x1);b.y1=Math.min(b.y1,q.y1);b.x2=Math.max(b.x2,q.x2);b.y2=Math.max(b.y2,q.y2)}return b};
   const move=(m,f)=>{for(const o of m){const p=o.st.p;for(let i=0;i<p.length;i+=3){const[x,y]=f(p[i],p[i+1]);p[i]=r1(x);p[i+1]=r1(y)}}};
   const before=snapSel();let any=false;
+  // 방향을 그었으면: 그 방향이 수평이 되게 돌려 놓고 다듬은 뒤 다시 돌린다
+  const all=ss.map(st=>({st})),B=box(all),RX=(B.x1+B.x2)/2,RY=(B.y1+B.y2)/2,rot=a=>{const c=Math.cos(a),sn=Math.sin(a);move(all,(x,y)=>[RX+(x-RX)*c-(y-RY)*sn,RY+(x-RX)*sn+(y-RY)*c])};
+  if(target!==undefined)rot(-target);
   const items=ss.map(st=>({st,b:bb(st.p)}));
   for(const line of join(items,'y1','y2',2)){
     const sh=line.map(o=>o.b.y2-o.b.y1).sort((a,b)=>a-b)[line.length>>1];   // 한 글자의 자모(ㄱ과 ㅏ)는 조금 떨어져 있어도 한 덩어리로
@@ -978,7 +983,11 @@ function tidySel(){
     const pts=big.map(m=>{const b=box(m);return[(b.x1+b.x2)/2,(b.y1+b.y2)/2]}),n=pts.length,mx=pts.reduce((a,p)=>a+p[0],0)/n,my=pts.reduce((a,p)=>a+p[1],0)/n;
     let sxy=0,sxx=0;for(const[x,y]of pts){sxy+=(x-mx)*(y-my);sxx+=(x-mx)*(x-mx)}
     const ang=sxx?Math.atan(sxy/sxx):0;
-    if(Math.abs(ang)>.003&&Math.abs(ang)<.4){const c=Math.cos(-ang),sn=Math.sin(-ang);move(line,(x,y)=>[mx+(x-mx)*c-(y-my)*sn,my+(x-mx)*sn+(y-my)*c]);any=true}
+    if(Math.abs(ang)>.003&&Math.abs(ang)<(target!==undefined?1.3:.4)){const c=Math.cos(-ang),sn=Math.sin(-ang);move(line,(x,y)=>[mx+(x-mx)*c-(y-my)*sn,my+(x-mx)*sn+(y-my)*c]);any=true}
+    // 글자 세우기: 세로에 가까운 획 조각(ㅣ, ㅏ, 1 같은)의 기운 정도를 길이로 가중한 가운값만큼 글자마다 밀어 바로 세운다
+    {const sl=[];for(const o of line){const p=o.st.p;let j=0;for(let i=3;i<p.length;i+=3){const dx=p[i]-p[j],dy=p[i+1]-p[j+1],l=Math.hypot(dx,dy);if(l<3)continue;if(Math.abs(dx)<Math.abs(dy)*.7)sl.push([dx/dy,l]);j=i}}
+      let tot=0;for(const q of sl)tot+=q[1];sl.sort((a,b)=>a[0]-b[0]);let acc=0,k=0;for(const q of sl){acc+=q[1];if(acc>=tot/2){k=q[0];break}}
+      if(tot>H*2&&Math.abs(k)>.035&&Math.abs(k)<.7){for(const m of gl){const b=box(m),y0=(b.y1+b.y2)/2;move(m,(x,y)=>[x-(y-y0)*k,y])}any=true}}
     // 4) 높이와 크기
     const bx=big.map(box),cy=bx.reduce((a,b)=>a+(b.y1+b.y2)/2,0)/bx.length,BH=bx.map(b=>b.y2-b.y1).sort((a,b)=>a-b)[bx.length>>1];
     const shift=new Map();
@@ -987,7 +996,8 @@ function tidySel(){
     for(const m of gl){if(shift.has(m))continue;const b=box(m),x=(b.x1+b.x2)/2;let best=null,d=1e9;for(const[k,v]of shift){const e=Math.abs(v.x0-x);if(e<d){d=e;best=v}}
       if(best&&Math.abs(best.dy)>.3){move(m,(x,y)=>[x,y+best.dy]);any=true}}
   }
-  if(!any){toast('이미 가지런해요.');return}
+  if(target!==undefined){rot(target);any=true}
+  if(!any){applySnap(before);toast('이미 가지런해요.');return}
   undo.push({t:'tf',pg:sel.pg,before,after:snapSel()});redo=[];sel.b=selBounds();redraw(sel.v);selUI();save();updBtns();toast('필체를 다듬었어요. 마음에 안 들면 실행 취소를 누르세요.')}
 /* 색 바꾸기: 펜과 글자가 있으면 그것만, 형광펜만 골랐으면 형광펜 색을 바꾼다 */
 function recolor(c,ink){
@@ -1011,7 +1021,7 @@ function paste(){
   const x=Math.max(6,Math.min(v.pg.w-w-6,mid(r.left,r.right,q.left,q.right)/s-w/2+n)),y=Math.max(6,Math.min(v.pg.h-h-6,mid(r.top,r.bottom,q.top,q.bottom)/s-h/2+n));
   putCopy(v,board,r1(x-b.x1),r1(y-b.y1))}
 $('#bPaste').onclick=paste;
-function clearSel(){if(!sel)return;sel=null;selUI()}
+function clearSel(){dirWait=false;if(!sel)return;sel=null;selUI()}
 function delSel(){if(!sel)return;const pg=sel.pg;
   const s=new Set([...sel.ss,...sel.cs,...sel.ts]),no=o=>!s.has(o);clearSel();
   edit(pg,()=>{pg.strokes=pg.strokes.filter(no);if(pg.clips)pg.clips=pg.clips.filter(no);if(pg.texts)pg.texts=pg.texts.filter(no)})}
@@ -1027,11 +1037,11 @@ function teOpen(v,x,y){
   if(te.big&&!o&&!ls.get('scribTip',0)){ls.set('scribTip',1);toast('상자 안에 펜으로 쓰면 글자로 바뀌어요. 안 되면 아이패드 설정 → Apple Pencil → ‘손글씨 입력’을 켜 주세요.',6000)}
   el.className='tedit';el.value=o?o.t:'';el.rows=1;el.setAttribute('aria-label','글자 입력');te.el=el;
   el.oninput=tePos;el.onblur=teDone;el.onkeydown=e=>{if(e.key==='Escape')teDone()};
-  v.el.append(el);if(o)redraw(v);tePos();el.focus({preventScroll:true});requestAnimationFrame(()=>el.scrollIntoView({block:'nearest'}))}
+  document.documentElement.classList.add('writing');v.el.append(el);if(o)redraw(v);tePos();el.focus({preventScroll:true});requestAnimationFrame(()=>el.scrollIntoView({block:'nearest'}))}
 function tePos(){if(!te)return;const s=te.v.el.clientWidth/te.v.pg.w,e=te.el;
   Object.assign(e.style,{left:te.x*s+'px',top:te.y*s+'px',width:te.w*s+2+'px',fontSize:te.s*s+'px',color:te.c,height:'0'});e.style.height=Math.max(e.scrollHeight,te.big?Math.max(110,te.s*s*3):0)+'px'}
 function teDone(){
-  if(!te)return;const{v,o,el,x,y,w,s,c}=te,pg=v.pg,t=el.value.replace(/\s+$/,'');te=null;el.onblur=null;el.remove();
+  if(!te)return;const{v,o,el,x,y,w,s,c}=te,pg=v.pg,t=el.value.replace(/\s+$/,'');te=null;document.documentElement.classList.remove('writing');el.onblur=null;el.remove();
   if(!o){if(t)edit(pg,()=>{(pg.texts=pg.texts||[]).push({id:uid(),x,y,w,s,c,t})})}
   else if(!t)edit(pg,()=>{pg.texts=pg.texts.filter(q=>q!==o)});
   else if(t!==o.t||s!==o.s||c!==o.c){const a={t,s,c};undo.push({t:'prop',pg,items:[{o,b:{t:o.t,s:o.s,c:o.c},a}]});Object.assign(o,a);redo=[];refresh(pg)}
@@ -1177,6 +1187,7 @@ function down(e,pn){
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(tool==='text'){act={mode:'text',v,id:e.pointerId,pt:e.pointerType,tap:was?null:{v,e}};return}
   if(tool==='sel'){const[x,y]=pos(e,v);
+    if(dirWait&&sel&&sel.v===v){act={mode:'dir',v,id:e.pointerId,pt:e.pointerType,x0:x,y0:y,x1:x,y1:y};ovOn(v);return}
     const h=sel&&sel.v===v?selHit(x,y):null;
     if(h){act={mode:h,v,id:e.pointerId,pt:e.pointerType,x0:x,y0:y,snap:snapSel(),b0:{...sel.b},moved:false};return}
     clearSel();ovOn(v);act={mode:'lasso',v,id:e.pointerId,pt:e.pointerType,pts:[x,y]};return}
@@ -1198,6 +1209,7 @@ addEventListener('pointermove',e=>{
     if(act.shape){if(act.shape.k==='line'){act.shape.P=lineTo2(act.shape.P[0],pos(e,act.v));act.st.p=shapePts(act.shape,act.pr);live()}return}   // 직선은 끝점을 계속 끌 수 있다
     holdOn(e)}
   if(act.mode==='lasso'){const[x,y]=pos(e,act.v);act.pts.push(x,y);liveLasso();return}
+  if(act.mode==='dir'){const[x,y]=pos(e,act.v),a=act;a.x1=x;a.y1=y;const P=[a.x0,a.y0,x,y];ovWipe();ov.style.mixBlendMode='';ovBox(P,2,4,a.v.k);oc.strokeStyle='#2f5bea';oc.lineWidth=2;oc.lineCap='round';oc.beginPath();oc.moveTo(a.x0,a.y0);oc.lineTo(x,y);oc.stroke();return}
   if(act.mode==='move'||act.mode==='scale'){const[x,y]=pos(e,act.v);xform(x,y);return}
   if(act.mode==='crop'){const[x,y]=pos(e,act.v);act.x1=Math.max(0,Math.min(act.v.pg.w,x));act.y1=Math.max(0,Math.min(act.v.pg.h,y));cropBox();return}
   let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
@@ -1214,6 +1226,9 @@ function up(e){
   if(act.id!==e.pointerId)return;
   if(act.mode==='text'){act=null;ptrs.clear();if(tap)teOpen(tap.v,...pos(e,tap.v));return}
   if(act.mode==='lasso'){const a=act;act=null;ptrs.clear();finishLasso(a);return}
+  if(act.mode==='dir'){const a=act;act=null;ptrs.clear();ovOff();dirWait=false;const dx=a.x1-a.x0,dy=a.y1-a.y0;
+    if(Math.hypot(dx,dy)<20||e.type==='pointercancel'){toast('선이 너무 짧아요. ‘방향’을 다시 누르고 길게 그어 주세요.');return}
+    let g=Math.atan2(dy,dx);if(g>Math.PI/2)g-=Math.PI;if(g<-Math.PI/2)g+=Math.PI;tidySel(g);return}
   if(act.mode==='move'||act.mode==='scale'){const a=act;act=null;ptrs.clear();
     if(a.moved){undo.push({t:'tf',pg:a.v.pg,before:a.snap,after:snapSel()});redo=[];save();updBtns()}return}
   if(act.mode==='crop'){const a=act;act=null;ptrs.clear();a.sel.remove();if(e.type!=='pointercancel')finishCrop(a);return}
