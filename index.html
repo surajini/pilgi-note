@@ -593,9 +593,9 @@ function teDone(){
 
 /* 도형 보정: 그린 뒤 펜을 떼지 않고 잠깐 멈추면 직선·원·타원·삼각형·사각형으로 바꾼다.
    결과도 보통 획이다. 꼭짓점을 두 번 넣으면 곡선 처리(drawSt) 없이 뾰족하게 그려진다. */
-const HOLD=550,TAU=Math.PI*2;
+const HOLD=550,LHOLD=400,LIFT=250,TAU=Math.PI*2;   // 멈춘 시간(ms): 도형, 직선, 직선을 긋고 바로 뗄 때
 function lineTo2(A,B){let dx=B[0]-A[0],dy=B[1]-A[1];const l=Math.hypot(dx,dy),q=Math.PI/2,a=Math.atan2(dy,dx),n=Math.round(a/q)*q;
-  if(Math.abs(a-n)<.06){dx=l*Math.cos(n);dy=l*Math.sin(n)}return[A,[A[0]+dx,A[1]+dy]]}
+  if(Math.abs(a-n)<.085){dx=l*Math.cos(n);dy=l*Math.sin(n)}return[A,[A[0]+dx,A[1]+dy]]}
 function shapeOf(p){
   let Q=[];for(let i=0;i<p.length;i+=3)Q.push([p[i],p[i+1]]);
   const xs=Q.map(q=>q[0]),ys=Q.map(q=>q[1]),diag=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
@@ -643,9 +643,11 @@ function shapeOf(p){
   if(ee<(E.a+E.b)/2*.13){const P=[];for(let i=0;i<=72;i++){const t=i/72*TAU,x=E.a*Math.cos(t),y=E.b*Math.sin(t);P.push([E.x+x*E.c-y*E.s,E.y+x*E.s+y*E.c])}return{k:'oval',P}}
   return null}
 function shapePts(s,pr){let P=s.P;if(s.k==='rect'||s.k==='poly')P=[P[0],...P.slice(1).flatMap(q=>[q,q]),P[0]];return P.flatMap(q=>[r1(q[0]),r1(q[1]),pr])}
-function holdOn(e){if(act.hx!==undefined&&Math.hypot(e.clientX-act.hx,e.clientY-act.hy)<5)return;
-  act.hx=e.clientX;act.hy=e.clientY;clearTimeout(act.ht);const a=act;a.ht=setTimeout(()=>{if(act!==a||a.shape)return;const s=shapeOf(a.st.p);if(!s)return;
-    const p=a.st.p;let t=0;for(let i=2;i<p.length;i+=3)t+=p[i];a.pr=Math.round(t/(p.length/3)*100)/100;a.shape=s;a.st.p=shapePts(s,a.pr);live()},HOLD)}
+function holdOn(e){if(act.hx!==undefined&&Math.hypot(e.clientX-act.hx,e.clientY-act.hy)<7)return;   // 7px 안의 흔들림은 멈춘 것으로 본다
+  act.hx=e.clientX;act.hy=e.clientY;act.hm=performance.now();clearTimeout(act.ht);const a=act;
+  a.ht=setTimeout(()=>{if(act!==a||toShape(a,true))return;a.ht=setTimeout(()=>{if(act===a)toShape(a)},HOLD-LHOLD)},LHOLD)}
+function toShape(a,line){if(a.shape)return true;const s=shapeOf(a.st.p);if(!s||line&&s.k!=='line')return false;
+  const p=a.st.p;let t=0;for(let i=2;i<p.length;i+=3)t+=p[i];a.pr=Math.round(t/(p.length/3)*100)/100;a.shape=s;a.st.p=shapePts(s,a.pr);live();return true}
 
 /* 문제 자르기 → 새 페이지 */
 function cropBox(){const a=act,s=a.v.el.clientWidth/a.v.pg.w,x=Math.min(a.x0,a.x1),y=Math.min(a.y0,a.y1);
@@ -734,6 +736,7 @@ function up(e){
   if(act.mode==='crop'){const a=act;act=null;ptrs.clear();a.sel.remove();if(e.type!=='pointercancel')finishCrop(a);return}
   if(act.mode==='draw'){
     if(e.type==='pointercancel'){cancelAct();return}
+    if(performance.now()-act.hm>LIFT){const p=act.st.p,n=p.length;if(Math.hypot(p[n-3]-p[0],p[n-2]-p[1])>=40)toShape(act,true)}   // 조금 일찍 뗐어도 직선은 편다
     const{v,st}=act;v.pg.strokes.push(st);v.cache=null;undo.push({t:'add',pg:v.pg,st});redo=[];save();
   }else if(act.items.length){undo.push({t:'er',pg:act.v.pg,items:act.items});redo=[];act.v.cache=null}
   act=null;ptrs.clear();updBtns();
