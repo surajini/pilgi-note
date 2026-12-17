@@ -128,6 +128,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .nib{width:40px;height:61px;padding:0;border:0;background:transparent;display:block;flex:none}
 .nib svg{display:block;width:40px;height:61px}.nib g{transform:translateY(-11px)}
 .nib.on{background:linear-gradient(var(--acc2),var(--acc2)) 0 0/100% 43px no-repeat;color:var(--acc);box-shadow:inset 0 -3px var(--acc)}.nib.on g{transform:none}
+#bBack{display:flex;align-items:center;width:auto;padding:0 8px 0 4px;font-weight:600;color:var(--acc);white-space:nowrap}
 #title{flex:1 1 140px;min-width:110px;font-size:17px;font-weight:700;border:0;background:transparent;padding:8px;border-radius:10px;-webkit-user-select:text;user-select:text}
 #title:hover{background:var(--bg)}
 #pgInfo{font-size:13px;color:var(--mute);white-space:nowrap;padding:0 6px;flex:none}
@@ -156,7 +157,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 </style>
 <section id="ed" hidden>
   <div class="top">
-    <button id="bBack" class="ib" aria-label="노트 목록으로"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="bBack" class="ib" aria-label="노트 목록으로"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span id="backT">노트</span></button>
     <input id="title" maxlength="60" aria-label="노트 제목">
     <span id="pgInfo"></span>
     <button id="bZo" class="ib" aria-label="축소"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11h5"/></svg></button>
@@ -202,6 +203,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 #busy .box{text-align:center;font-weight:500}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1e22;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 </style>
+<input id="pgFile" type="file" accept="application/pdf,.pdf" hidden>
 <div id="modal" hidden><div class="box" id="mbox" role="dialog" aria-modal="true"></div></div>
 <div id="busy" hidden><div class="box" id="busyT"></div></div>
 <div id="toast" hidden role="status"></div>
@@ -495,15 +497,19 @@ async function loadPdfJs(){
 }
 
 /* ---------- PDF 불러오기 ---------- */
-$('#file').addEventListener('change',async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
-  busy('PDF 불러오는 중…');
+async function pdfPages(f,pick){   // pick: 몇 쪽부터 몇 쪽까지 넣을지 묻는다. 취소하면 null
+  let doc;
   try{
-    await loadPdfJs();
-    const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
-    const pages=[];
-    for(let i=1;i<=doc.numPages;i++){
-      busy(`PDF 변환 중 ${i} / ${doc.numPages}쪽`);
+    busy('PDF 불러오는 중…');await loadPdfJs();
+    doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;
+    const N=doc.numPages,pages=[];let a=1,z=N;
+    if(pick&&N>1){
+      busy('');const num=(id,v)=>`<input id="${id}" type="number" inputmode="numeric" min="1" max="${N}" value="${v}">`;
+      if(!await ask(`<h2 data-nofocus>PDF 넣기</h2><p>모두 ${N}쪽이에요. 넣을 쪽을 정하세요.</p><label class="fl">처음 쪽${num('pA',1)}</label><label class="fl">마지막 쪽${num('pZ',N)}</label><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">넣기</button></div>`))return null;
+      const val=(id,d)=>Math.min(N,Math.max(1,Math.round(+$(id).value)||d));a=val('#pA',1);z=val('#pZ',N);if(a>z)[a,z]=[z,a];
+    }
+    for(let i=a;i<=z;i++){
+      busy(`PDF 변환 중 ${i-a+1} / ${z-a+1}쪽`);
       const p=await doc.getPage(i),v1=p.getViewport({scale:1});
       const vp=p.getViewport({scale:Math.min(1600/v1.width,3)});
       const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
@@ -512,9 +518,15 @@ $('#file').addEventListener('change',async e=>{
       const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));c.width=c.height=0;
       pages.push({id:uid(),bg:'pdf',img:blob,w:PW,h:Math.round(PW*v1.height/v1.width),strokes:[]});
     }
-    const nb={id:uid(),title:f.name.replace(/\.pdf$/i,'')||'PDF 노트',created:Date.now(),updated:Date.now(),pages};
-    nbs.push(nb);await dbPut(nb);busy('');openNb(nb.id);
-  }catch(err){busy('');toast('PDF를 열지 못했어요. 암호가 걸린 파일인지 확인해 주세요.')}
+    return pages;
+  }catch(err){toast('PDF를 열지 못했어요. 암호가 걸린 파일인지 확인해 주세요.');return null}
+  finally{busy('');doc&&doc.destroy()}
+}
+$('#file').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const pages=await pdfPages(f);if(!pages)return;
+  const nb={id:uid(),title:f.name.replace(/\.pdf$/i,'')||'PDF 노트',created:Date.now(),updated:Date.now(),pages};
+  nbs.push(nb);await dbPut(nb);openNb(nb.id);
 });
 
 /* ---------- 편집기 ---------- */
@@ -545,6 +557,7 @@ function buildPages(){
 function openNb(id,pid){
   cur=nbs.find(n=>n.id===id);if(!cur)return;
   undo=[];redo=[];zoom=1;act=null;ptrs.clear();
+  const bt=$('#vCal').hidden?'노트':'일정';$('#backT').textContent=bt;$('#bBack').setAttribute('aria-label',bt+' 화면으로 돌아가기');
   $('#title').value=cur.title;$('#lib').hidden=true;$('#ed').hidden=false;renderTools();
   buildPages();sc.scrollTop=0;sc.scrollLeft=0;
   const td=ymd(new Date()),tp=pid?cur.pages.find(p=>p.id===pid):isPlan(cur.pages[0])&&cur.pages.find(p=>isPlan(p)&&p.date<=td&&td<=planTo(p));if(tp&&tp!==cur.pages[0])views.get(tp.id).el.scrollIntoView({block:'start'});   // 플래너는 오늘이 있는 쪽부터
@@ -627,12 +640,19 @@ document.addEventListener('keydown',e=>{if(!cur||!$('#modal').hidden||/INPUT|TEX
 
 /* 페이지 관리 */
 $('#bAdd').onclick=async()=>{
-  const k=await ask(`<h2>페이지 추가</h2><p>지금 보고 있는 페이지 뒤에 넣어요.</p>${tplHtml(1)}<div class="row"><button class="btn" data-v="">취소</button></div>`,tplDraw);
+  const k=await ask(`<h2>페이지 추가</h2><p>지금 보고 있는 페이지 뒤에 넣어요.</p>${tplHtml(1)}<div class="row"><button class="btn" style="margin-right:auto" onclick="document.getElementById('pgFile').click()">PDF 불러오기</button><button class="btn" data-v="">취소</button></div>`,tplDraw);
   if(!k)return;let i=curIdx()+1,add=[{id:uid(),bg:k,w:PW,h:PH,strokes:[]}];
   if(isPlan(add[0])){const had=cur.pages.filter(p=>p.bg===k&&p.date).sort((a,b)=>a.date.localeCompare(b.date)).pop();add=await planPages(k,had&&addD(planTo(had),1));if(!add||!cur)return;if(had)i=cur.pages.indexOf(had)+1}   // 쓰던 플래너가 있으면 그 뒤로 이어서
-  const pg=add[0];cur.pages.splice(i,0,...add);save();buildPages();updBtns();
-  requestAnimationFrame(()=>{views.get(pg.id).el.scrollIntoView({block:'start'});updInfo()});
+  addPages(i,add);
 };
+function addPages(i,add){const pg=add[0];cur.pages.splice(i,0,...add);save();buildPages();updBtns();
+  requestAnimationFrame(()=>{views.get(pg.id)?.el.scrollIntoView({block:'start'});updInfo()})}
+$('#pgFile').addEventListener('change',async e=>{   // 열어 둔 노트의 지금 쪽 뒤에 PDF 넣기
+  const f=e.target.files[0];e.target.value='';if(!f||!cur)return;
+  const nb=cur,at=cur.pages[curIdx()];$('#mbox [data-v=""]')?.click();
+  const add=await pdfPages(f,1);if(!add||cur!==nb)return;
+  addPages(nb.pages.indexOf(at)+1,add);toast(`PDF ${add.length}쪽을 넣었어요.`);
+});
 $('#bDelPg').onclick=async()=>{
   if(cur.pages.length<2)return;const i=curIdx();
   const ok=await ask(`<h2>페이지 삭제</h2><p>${i+1}쪽을 지울까요? 이 페이지의 필기도 함께 지워져요.</p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">삭제</button></div>`);
