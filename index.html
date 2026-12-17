@@ -120,22 +120,24 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 
 <style>
 #ed{display:flex;flex-direction:column;height:100%}
-.top,.tl,.tray{display:flex;align-items:center;gap:4px;padding:6px 8px;overflow-x:auto;scrollbar-width:none}
-.top::-webkit-scrollbar,.tl::-webkit-scrollbar,.tray::-webkit-scrollbar{display:none}
+.top,.tl{display:flex;align-items:center;gap:4px;padding:6px 8px;overflow-x:auto;scrollbar-width:none}
+.top::-webkit-scrollbar,.tl::-webkit-scrollbar{display:none}
 .top,.tools{background:var(--bar);border-bottom:1px solid var(--line);flex:none}
-.tray{height:62px;padding:0 8px;gap:12px;border-top:1px solid var(--line)}
-@media(max-width:600px){.tray .sw{width:36px}}
-@media(min-width:1240px){.tools{display:flex;align-items:center}.tray{border-top:0;border-left:1px solid var(--line);flex:1}}
-#cols,#sizes,#dsh{display:flex;flex:none}
+.tl .sw{width:38px}#cols .sw i{width:24px;height:24px}
+.top .tog{min-height:36px;padding:0 10px;font-size:13px;gap:6px}
+#cols,#dsh,#szW{display:flex;flex:none}#hint{margin-left:6px}
 .sw.more i{background:conic-gradient(#e03131,#f08c00,#ffe066,#2b8a3e,#22b8cf,#2f5bea,#7048e8,#e64980,#e03131)}
-#dsh .btn{min-height:40px;padding:0 10px;color:var(--ink)}#dsh svg{display:block;width:44px}
+#dsh .btn{min-height:38px;padding:0 8px;color:var(--ink)}#dsh svg{display:block;width:34px}
 #bRec.rec{width:auto;display:flex;padding:0 12px 0 10px;gap:7px;border-radius:22px;background:#fff0f0;color:#d6336c;box-shadow:inset 0 0 0 1.5px #ffc9c9;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}#bRec.rec .ic{display:none}#bRec.rec::before{content:'';width:10px;height:10px;border-radius:50%;background:#e03131;animation:recDot 1.2s ease-in-out infinite}@keyframes recDot{50%{opacity:.25;transform:scale(.8)}}#hint{font-size:14px;color:var(--mute);white-space:nowrap}
-/* 굵기: 회색 둥근 띠 안의 점들. 고른 것은 흰 동그라미가 떠 있다 */
-#sizes{align-items:center;gap:2px;padding:3px;border-radius:24px;background:#eef0f4;height:auto}
-.nib{width:40px;height:40px;padding:4px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;flex:none;transition:background .12s,box-shadow .12s}
+/* 굵기: 지금 굵기 버튼 하나. 누르면 아래로 굵기 띠가 펼쳐진다(#sizes) */
+#szB{display:flex;align-items:center;gap:1px;height:38px;padding:0 4px 0 3px;border:1px solid var(--line);border-radius:19px;background:#fff;color:var(--mute)}
+#szB svg{display:block;width:30px;height:30px}#szB .ic{width:14px;height:14px;transition:transform .15s}#szB[aria-expanded=true]{border-color:var(--acc)}#szB[aria-expanded=true] .ic{transform:rotate(180deg)}
+#sizes{position:fixed;z-index:30;display:flex;align-items:center;gap:2px;padding:5px;border-radius:26px;background:#fff;box-shadow:0 6px 24px rgba(20,30,60,.18),0 0 0 1px rgba(20,30,60,.06)}
+#sizes[hidden]{display:none}
+.nib{width:40px;height:40px;padding:4px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;flex:none}
 .nib svg{display:block;width:32px;height:32px}
-.nib.on{background:#fff;box-shadow:0 1px 3px rgba(20,30,60,.18),0 0 0 2px var(--acc)}
-@media(hover:hover){.nib:not(.on):hover{background:rgba(255,255,255,.6)}}
+.nib.on{background:var(--acc2);box-shadow:0 0 0 2px var(--acc)}
+@media(hover:hover){.nib:not(.on):hover{background:#f1f3f6}}
 #bBack{display:flex;align-items:center;width:auto;padding:0 8px 0 4px;font-weight:600;color:var(--acc);white-space:nowrap}
 #title{flex:1 1 140px;min-width:110px;font-size:17px;font-weight:700;border:0;background:transparent;padding:8px;border-radius:10px;-webkit-user-select:text;user-select:text}
 #title:hover{background:var(--bg)}
@@ -185,6 +187,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <button id="bRec" class="ib" aria-label="녹음" title="녹음"><svg class="ic" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M8.5 7.5h2.2M8.5 10.5h2.2M13.3 7.5h2.2M13.3 10.5h2.2" stroke-width="1.4"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3.3M8.7 21.3h6.6"/></svg><span id="recT"></span></button>
     <button id="bSplit" class="ib" aria-label="두 노트 나란히 보기" aria-pressed="false" title="나란히 보기"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14"/></svg></button>
     <button id="bCast" class="ib" aria-label="교실 화면에 보여 주기" aria-pressed="false" title="교실 화면에 보여 주기" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg></button>
+    <button id="bPen" class="tog" aria-pressed="false"><b></b>펜 전용</button>
     <button id="bExport" class="btn pri">PDF 저장</button>
   </div>
   <div class="tools"><div class="tl">
@@ -201,13 +204,11 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <button id="bUndo" class="ib" aria-label="실행 취소"><svg class="ic" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg></button>
     <button id="bRedo" class="ib" aria-label="다시 실행"><svg class="ic" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3"/></svg></button>
     <span class="sep"></span>
-    <button id="bPen" class="tog" aria-pressed="false"><b></b>펜 전용</button>
-  </div><div class="tray">
     <span id="cols"></span>
     <span id="dsh"></span>
-    <span id="sizes"></span>
+    <span id="szW"></span>
     <span id="hint"></span>
-  </div></div>
+  </div><div id="sizes" hidden></div></div>
   <main id="panes"><section class="pane" id="pn1"><div class="ph"><b></b><button class="btn" data-ch>바꾸기</button><button class="ib" data-x aria-label="이 노트 닫기"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="scr" id="sc"><div class="pgs" id="pages"></div></div></section><div id="dv" role="separator" aria-label="두 화면 크기 조절"></div><section class="pane" id="pn2" hidden><div class="ph"><b></b><button class="btn" data-ch>바꾸기</button><button class="ib" data-x aria-label="이 노트 닫기"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="scr" id="sc2"><div class="pgs" id="pages2"></div></div></section></main>
 </section>
 
@@ -264,7 +265,7 @@ const SHOW=!window.claude&&new URLSearchParams(location.search).has('show'); // 
 const PW=794,PH=1123,TAU=Math.PI*2;
 const r1=n=>Math.round(n*10)/10;
 const COVERS=['#2f5bea','#e8590c','#2b8a3e','#c2255c','#0c8599','#7048e8','#495057'];
-const COL={pen:['#1d1e22','#2f5bea','#e03131','#2b8a3e','#f08c00'],hl:['#ffe066','#8ce99a','#74c0fc','#ffa8a8','#d0bfff']};
+const COL={pen:['#1d1e22','#e03131','#2f5bea','#2b8a3e'],hl:['#ffe066','#8ce99a','#74c0fc','#ffa8a8']};   // 대표 색: 검정·빨강·파랑·초록
 COL.text=COL.bp=COL.pen;
 /* 선 종류: 굵기의 몇 배인지. 0은 점(둥근 끝으로 찍힌다) */
 const DASH=[null,[0,2.4],[1.6,2.6],[5,3],[6,2.6,0,2.6],[6,2.6,0,2.6,0,2.6]],DNAME=['실선','점선','짧은 파선','긴 파선','일점쇄선','이점쇄선'];
@@ -770,22 +771,31 @@ function renderTools(){
   $('#dsh').innerHTML=tool==='pen'||tool==='bp'?`<button class="btn" data-dash aria-label="선 종류: ${DNAME[c.d||0]}" title="선 종류"><svg viewBox="0 0 44 20" aria-hidden="true"><path d="M4 10H40" stroke="currentColor" stroke-width="3" stroke-linecap="round" ${c.d?`stroke-dasharray="${DASH[c.d].map(x=>x?x*2.5:.01).join(' ')}"`:''}/></svg></button>`:'';
   const sz=SIZ[tool]||[];
   $('#sizes').innerHTML=sz.map((w,i)=>`<button class="nib${c.w===w?' on':''}" data-sz="${w}" aria-label="${tool==='text'?'글자 크기':'굵기'} ${w}" aria-pressed="${c.w===w}">${nibSvg(tool,w,i,c.c,sz.length)}</button>`).join('');
-  $('#cols').hidden=!cols.length;$('#sizes').hidden=!sz.length;
+  const si=Math.max(0,sz.indexOf(c.w));
+  $('#szW').innerHTML=sz.length?`<button id="szB" data-szb aria-label="${tool==='text'?'글자 크기':'굵기'} 고르기" aria-expanded="${!$('#sizes').hidden}">${nibSvg(tool,c.w,si,c.c,sz.length)}<svg class="ic" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>`:'';
+  if(!sz.length)szClose();else if(!$('#sizes').hidden)szPlace();
+  $('#cols').hidden=!cols.length;
   $('#hint').textContent=pick?'색을 가져올 곳을 누르세요':{sel:'필기를 동그랗게 감싸서 고르세요',crop:'자를 문제를 끌어서 감싸세요',hand:'끌어서 화면을 옮기세요'}[tool]||'';
-  const y=$('.tray'),n=y.querySelector('.nib.on');   // 좁은 화면: 고른 굵기가 가려져 있으면 보이게
-  if(n){const r=n.getBoundingClientRect(),q=y.getBoundingClientRect();if(r.right>q.right-8)y.scrollLeft+=r.right-q.right+48;else if(r.left<q.left)y.scrollLeft+=r.left-q.left-48}
   const t=$('#bPen');t.classList.toggle('on',penOnly);t.setAttribute('aria-pressed',penOnly);
 }
 for(const q of ['.top','.tools'])$(q).addEventListener('click',e=>{if(te&&!e.target.closest('[data-col],[data-sz]'))teDone()},true);
 $('.tools').addEventListener('mousedown',e=>{if(te)e.preventDefault()}); // 색·굵기를 눌러도 글자 입력이 끊기지 않게
 $('.tools').addEventListener('click',e=>{
   const t=e.target.closest('[data-tool]'),c=e.target.closest('[data-col]'),s=e.target.closest('[data-sz]');
-  if(e.target.closest('[data-more]'))return colorAsk();if(e.target.closest('[data-dash]'))return dashAsk();pick=null;
+  if(e.target.closest('[data-szb]'))return $('#sizes').hidden?szOpen():szClose();
+  if(e.target.closest('[data-more]')){szClose();return colorAsk()}if(e.target.closest('[data-dash]')){szClose();return dashAsk()}pick=null;
   if(t){tool=t.dataset.tool;clearSel();if(tool==='sel')toast('필기를 동그랗게 감싸서 선택하세요. 상자 안을 끌면 이동, 오른쪽 아래 동그라미를 끌면 크기가 바뀌어요.');if(tool==='text')toast('글자를 넣을 곳을 누르세요. 쓴 글자를 다시 누르면 고칠 수 있어요.');if(tool==='crop')toast(CROP_TIP);else ls.set('tool',tool)}
   else if(c){cfg[tool].c=c.dataset.col;ls.set('cfg',cfg);if(te){te.c=cfg[tool].c;tePos()}}
-  else if(s){cfg[tool].w=+s.dataset.sz;ls.set('cfg',cfg);if(te){te.s=cfg[tool].w;tePos()}}
+  else if(s){cfg[tool].w=+s.dataset.sz;ls.set('cfg',cfg);if(te){te.s=cfg[tool].w;tePos()}szClose()}
   else return;renderTools();
 });
+/* 굵기 펼침: 버튼 바로 아래(화면 밖으로 나가면 안쪽으로). 다른 곳을 누르거나 스크롤하면 닫힌다 */
+function szPlace(){const b=$('#szB'),p=$('#sizes');if(!b)return;const r=b.getBoundingClientRect(),w=p.offsetWidth;p.style.top=r.bottom+8+'px';p.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'}
+function szOpen(){$('#sizes').hidden=false;szPlace();$('#szB')?.setAttribute('aria-expanded','true')}
+function szClose(){$('#sizes').hidden=true;$('#szB')?.setAttribute('aria-expanded','false')}
+addEventListener('pointerdown',e=>{if(!$('#sizes').hidden&&!e.target.closest('#sizes,#szB'))szClose()},true);
+addEventListener('resize',()=>{if(!$('#sizes').hidden)szPlace()});
+$('.tl').addEventListener('scroll',()=>{if(!$('#sizes').hidden)szPlace()},{passive:true});
 function setPenOnly(on,auto){penOnly=on;ls.set('penOnly',on);renderTools();if(auto)toast('펜을 쓰는 중이에요. 손가락으로는 화면 이동과 확대·축소만 돼요.')}
 $('#bPen').onclick=()=>{setPenOnly(!penOnly);toast(penOnly?'펜으로만 써요. 손가락으로는 화면 이동과 확대·축소만 돼요.':'손가락으로도 쓸 수 있어요. 펜을 다시 쓰면 자동으로 펜 전용이 켜져요.')};
 
