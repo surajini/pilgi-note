@@ -965,25 +965,30 @@ function holdOn(e){if(act.hx!==undefined&&Math.hypot(e.clientX-act.hx,e.clientY-
 function toShape(a,line){if(a.shape)return true;if(turns(a.st.p)>2)return false;const s=shapeOf(a.st.p);if(!s||line&&s.k!=='line')return false;
   const p=a.st.p;let t=0;for(let i=2;i<p.length;i+=3)t+=p[i];a.pr=Math.round(t/(p.length/3)*100)/100;a.shape=s;a.st.p=shapePts(s,a.pr);live();return true}
 
-/* 골뱅이로 지우기: 펜을 떼지 않고 필기 위에 동그라미를 여러 번 겹쳐 그리면 그 자리의 획을 지운다.
-   두 바퀴 반 넘게 돌았고, 크기가 16 이상이고, 선이 다른 획에 닿았을 때만. 아니면 보통 획으로 남는다(답에 동그라미 치기 등). */
-function turns(p){let sum=0,ax=p[0],ay=p[1],h=null;const g=3;
-  for(let i=3;i<p.length;i+=3){const dx=p[i]-ax,dy=p[i+1]-ay;if(Math.hypot(dx,dy)<g)continue;const a=Math.atan2(dy,dx);if(h!==null){let d=a-h;d-=TAU*Math.round(d/TAU);sum+=d}h=a;ax=p[i];ay=p[i+1]}
-  return Math.abs(sum)/TAU}
+/* 골뱅이로 지우기: 펜을 떼지 않고 동그라미를 세 번 넘게 겹쳐 그리면 그 자리의 획을 지운다. 지울 것이 없어도 골뱅이는 남기지 않는다.
+   한두 번 친 동그라미(답 표시), 아주 작은 것(찍은 점), 빈 곳에 옆으로 이어 쓴 고리(영어 필기체, 용수철)는 보통 획으로 남는다. */
+/* 몇 바퀴 돌았는지. 펜 좌표는 떨리거나 조금 되돌아가기도 하므로, 고리 크기에 맞춘 간격으로 보고 되돌아간 꺾임은 세지 않으며 길이로도 확인한다 */
+function turns(p){
+  let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9;for(let i=0;i<p.length;i+=3){x1=Math.min(x1,p[i]);x2=Math.max(x2,p[i]);y1=Math.min(y1,p[i+1]);y2=Math.max(y2,p[i+1])}
+  const m=Math.min(x2-x1,y2-y1),g=m*.22;if(!(g>0))return 0;let sum=0,len=0,ax=p[0],ay=p[1],h=null;
+  for(let i=3;i<p.length;i+=3){const dx=p[i]-ax,dy=p[i+1]-ay,l=Math.hypot(dx,dy);if(l<g)continue;len+=l;const a=Math.atan2(dy,dx);if(h!==null){let d=a-h;d-=TAU*Math.round(d/TAU);if(Math.abs(d)<2.5)sum+=d}h=a;ax=p[i];ay=p[i+1]}
+  return Math.min(Math.abs(sum)/TAU,len/(m*Math.PI*.55))}
+/* 골뱅이면 지울 획들(없으면 빈 목록), 아니면 null */
 function scribble(st,pg){
-  const p=st.p;if(st.t!=='pen'||p.length<36||turns(p)<2.5)return null;
+  const p=st.p;if(st.t!=='pen'||p.length<36||turns(p)<2.6)return null;
   const Q=[];let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9,len=0;
   for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1];Q.push([x,y]);x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);if(i)len+=Math.hypot(x-p[i-3],y-p[i-2])}
-  if(Math.max(x2-x1,y2-y1)<16)return null;
+  if(Math.max(x2-x1,y2-y1)<16/(st.z||1))return null;
+  const same=len>1.8*Math.PI*((x2-x1)+(y2-y1))/2;   // 같은 자리를 맴돌았는지
   Q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const half=L=>{const h=[];for(const q of L){while(h.length>1){const a=h[h.length-2],b=h[h.length-1];if((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])>0)break;h.pop()}h.push(q)}h.pop();return h};
   const H=[...half(Q),...half([...Q].reverse())].flat();   // 골뱅이를 둘러싼 볼록한 테두리
   const box=s=>{for(let i=0;i<s.p.length;i+=3)if(s.p[i]>x1-9&&s.p[i]<x2+9&&s.p[i+1]>y1-9&&s.p[i+1]<y2+9)return true;return s.p.length<13};   // 멀리 있는 획은 먼저 거른다
   const touch=s=>{for(let i=0;i<p.length;i+=3)if(hit(s,p[i],p[i+1],st.w/2+1))return true;return false};
-  const near=pg.strokes.filter(box),on=near.filter(touch);if(!on.length)return null;
-  // 절반 가까이 덮인 획을 지운다. 긴 선을 조금만 덮었을 때는 같은 자리를 맴돈 경우에만 닿은 획을 지운다
+  const near=pg.strokes.filter(box);
+  // 절반 가까이 덮였거나 둘러싸인 획을 지운다. 긴 선을 조금만 덮었을 때는 같은 자리를 맴돈 경우에만 닿은 획을 지운다
   const inside=near.filter(s=>{let n=0,k=0;for(let i=0;i<s.p.length;i+=3){k++;if(inPoly(s.p[i],s.p[i+1],H))n++}return n>=k*.4});
   if(inside.length)return inside;
-  return len>2.2*Math.PI*((x2-x1)+(y2-y1))/2?on:null}
+  return same?near.filter(touch):null}
 
 /* 문제 자르기 → 풀이 노트의 새 페이지 */
 function cropBox(){const a=act,s=a.v.el.clientWidth/a.v.pg.w,x=Math.min(a.x0,a.x1),y=Math.min(a.y0,a.y1);
@@ -1083,6 +1088,7 @@ function up(e){
     if(e.type==='pointercancel'){cancelAct();return}
     if(performance.now()-act.hm>LIFT){const p=act.st.p,n=p.length;if(Math.hypot(p[n-3]-p[0],p[n-2]-p[1])>=40)toShape(act,true)}   // 조금 일찍 뗐어도 직선은 편다
     const{v,st}=act,gone=!act.shape&&scribble(st,v.pg);ovOff();
+    if(gone&&!gone.length){act=null;ptrs.clear();undo.push({t:'er',pg:v.pg,items:[{i:v.pg.strokes.length,st}]});redo=[];updBtns();return}   // 지울 것이 없던 골뱅이. 일부러 그린 것이면 실행 취소로 되살린다
     if(gone){act=null;ptrs.clear();const s=new Set(gone);edit(v.pg,()=>{v.pg.strokes=v.pg.strokes.filter(o=>!s.has(o))});if(ls.get('tipAt',0)<3){ls.set('tipAt',ls.get('tipAt',0)+1);toast('골뱅이로 지웠어요. 잘못 지웠으면 실행 취소를 누르세요.')}return}
     v.pg.strokes.push(st);ink(v,st);undo.push({t:'add',pg:v.pg,st});redo=[];save();
   }else if(act.items.length){undo.push({t:'er',pg:act.v.pg,items:act.items});redo=[]}
