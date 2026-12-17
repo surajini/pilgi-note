@@ -140,8 +140,17 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .tog b{width:34px;height:20px;border-radius:10px;background:var(--line);position:relative;transition:background .2s}
 .tog b::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s}
 .tog.on b{background:var(--acc)}.tog.on b::after{left:16px}
-#sc{flex:1;overflow:auto;overscroll-behavior:contain}
-#pages{touch-action:none;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px 12px 80px;width:max-content;min-width:100%}
+#panes{flex:1;min-height:0;display:flex}#panes.col{flex-direction:column}
+.pane{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column}
+.split #pn1{flex:0 0 calc(var(--r,50%) - 8px)}
+.ph{display:none;align-items:center;gap:2px;height:44px;padding:0 4px 0 12px;background:var(--bar);border-bottom:1px solid var(--line);color:var(--mute);flex:none}
+.split .ph{display:flex}.ph b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
+.ph .btn{border:0;background:transparent;padding:0 10px;font-size:14px}
+.split .pane.on .ph{color:var(--acc);box-shadow:inset 0 -3px var(--acc)}
+#dv{display:none;flex:0 0 16px;touch-action:none;cursor:col-resize;background:var(--line);place-items:center}.split #dv{display:grid}.col #dv{cursor:row-resize}
+#dv::after{content:"";width:4px;height:44px;border-radius:2px;background:var(--mute)}.col #dv::after{width:44px;height:4px}
+.scr{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.pgs{touch-action:none;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px 12px 80px;width:max-content;min-width:100%}
 .pg{position:relative;flex:none;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.14),0 8px 22px rgba(0,0,0,.07);touch-action:none}
 .pg canvas{display:block;width:100%;height:100%}
 .sel{position:absolute;border:2px dashed var(--acc);background:rgba(47,91,234,.1);pointer-events:none}
@@ -164,6 +173,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <button id="bZi" class="ib" aria-label="확대"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5M8.5 11h5M11 8.5v5"/></svg></button>
     <button id="bAdd" class="ib" aria-label="페이지 추가"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/></svg></button>
     <button id="bDelPg" class="ib" aria-label="이 페이지 삭제"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
+    <button id="bSplit" class="ib" aria-label="두 노트 나란히 보기" aria-pressed="false" title="나란히 보기"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14"/></svg></button>
     <button id="bExport" class="btn pri">PDF 저장</button>
   </div>
   <div class="tools"><div class="tl">
@@ -185,7 +195,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <span id="sizes"></span>
     <span id="hint"></span>
   </div></div>
-  <main id="sc"><div id="pages"></div></main>
+  <main id="panes"><section class="pane" id="pn1"><div class="ph"><b></b><button class="btn" data-ch>바꾸기</button><button class="ib" data-x aria-label="이 노트 닫기"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="scr" id="sc"><div class="pgs" id="pages"></div></div></section><div id="dv" role="separator" aria-label="두 화면 크기 조절"></div><section class="pane" id="pn2" hidden><div class="ph"><b></b><button class="btn" data-ch>바꾸기</button><button class="ib" data-x aria-label="이 노트 닫기"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="scr" id="sc2"><div class="pgs" id="pages2"></div></div></section></main>
 </section>
 
 <style>
@@ -213,7 +223,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const PW=794,PH=1123;
+const PW=794,PH=1123,TAU=Math.PI*2;
 const r1=n=>Math.round(n*10)/10;
 const COVERS=['#2f5bea','#e8590c','#2b8a3e','#c2255c','#0c8599','#7048e8','#495057'];
 const COL={pen:['#1d1e22','#2f5bea','#e03131','#2b8a3e','#f08c00'],hl:['#ffe066','#8ce99a','#74c0fc','#ffa8a8','#d0bfff']};
@@ -232,7 +242,7 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 
 /* ---------- 상태 ---------- */
 let te=null; // 편집 중인 글자 상자
-let nbs=[],cur=null,zoom=1,act=null,undo=[],redo=[],saveT=0;
+let nbs=[],act=null,undo=[],redo=[];
 let tool=ls.get('tool','pen');if(!['pen','hl','er','hand','sel','text'].includes(tool))tool='pen';let sel=null;const CROP_TIP='자를 문제를 끌어서 상자로 감싸 주세요. 펜 전용일 때는 펜으로 그어요.';
 const cfg=Object.assign({pen:{c:COL.pen[0],w:3},hl:{c:COL.hl[0],w:18},er:{w:20},text:{c:COL.pen[0],w:26}},ls.get('cfg',{}));
 let penOnly=ls.get('penOnly',false),penSeen=penOnly;
@@ -292,21 +302,43 @@ function bgPat(ctx,pg){
   }
 }
 const wid=(st,p)=>st.w*(.45+p*1.1);
+/* 획을 매끄럽게 다듬은 점 {x, y, w: 굵기, flat: 굵기가 일정}. 저장한 점은 그대로 두고 그릴 때만 쓴다.
+   펜 좌표의 잔떨림은 1 안에서만 펴고(글씨 모양 유지), 굵기는 필압을 넓게 평균 낸다. */
+function inkPts(st){
+  const p=st.p,n=p.length/3;let x=new Float32Array(n),y=new Float32Array(n),w=new Float32Array(n),flat=true,dup=false;
+  for(let i=0;i<n;i++){x[i]=p[i*3];y[i]=p[i*3+1];w[i]=p[i*3+2];if(w[i]!==w[0])flat=false;if(i&&x[i]===x[i-1]&&y[i]===y[i-1])dup=true}
+  const pass=a=>{const b=a.slice();for(let i=1;i<n-1;i++)b[i]=(a[i-1]+2*a[i]+a[i+1])/4;return b};
+  if(!flat){w[0]=n>2?w[1]:w[0];for(let k=0;k<10;k++)w=pass(w)}
+  if(!(dup&&flat)&&n>3){   // 굵기가 일정하고 같은 점이 겹치면 보정한 도형의 꼭짓점이라 다듬지 않는다
+    for(let k=0;k<8;k++){x=pass(x);y=pass(y)}
+    for(let i=1;i<n-1;i++){const dx=x[i]-p[i*3],dy=y[i]-p[i*3+1],d=Math.hypot(dx,dy);if(d>1){x[i]=p[i*3]+dx/d;y[i]=p[i*3+1]+dy/d}}
+  }
+  for(let i=0;i<n;i++)w[i]=wid(st,w[i]);
+  return{x,y,w,n,flat}}
+function curve(ctx,{x,y,n}){ctx.beginPath();ctx.moveTo(x[0],y[0]);for(let i=1;i<n-1;i++)ctx.quadraticCurveTo(x[i],y[i],(x[i]+x[i+1])/2,(y[i]+y[i+1])/2);ctx.lineTo(x[n-1]+(n===1?.1:0),y[n-1])}
 function drawSt(ctx,st){
-  const p=st.p,n=p.length;if(!n)return;
-  ctx.lineCap='round';ctx.lineJoin='round';
-  if(st.t==='hl'){
-    ctx.save();ctx.globalAlpha=.42;ctx.globalCompositeOperation='multiply';ctx.strokeStyle=st.c;ctx.lineWidth=st.w;ctx.beginPath();ctx.moveTo(p[0],p[1]);
-    if(n===3)ctx.lineTo(p[0]+.1,p[1]);for(let i=3;i<n;i+=3)ctx.lineTo(p[i],p[i+1]);ctx.stroke();ctx.restore();return;
-  }
-  ctx.strokeStyle=st.c;ctx.fillStyle=st.c;
-  if(n===3){ctx.beginPath();ctx.arc(p[0],p[1],wid(st,p[2])/2,0,7);ctx.fill();return}
-  let mx=p[0],my=p[1];
-  for(let i=3;i<n;i+=3){
-    const ex=(p[i-3]+p[i])/2,ey=(p[i-2]+p[i+1])/2;
-    ctx.lineWidth=wid(st,(p[i-1]+p[i+2])/2);ctx.beginPath();ctx.moveTo(mx,my);ctx.quadraticCurveTo(p[i-3],p[i-2],ex,ey);ctx.stroke();mx=ex;my=ey;
-  }
-  ctx.lineWidth=wid(st,p[n-1]);ctx.beginPath();ctx.moveTo(mx,my);ctx.lineTo(p[n-3],p[n-2]);ctx.stroke();
+  const p=st.p;if(!p.length)return;
+  ctx.lineCap='round';ctx.lineJoin='round';const q=inkPts(st),{x,y,w,n}=q;
+  if(st.t==='hl'){ctx.save();ctx.globalAlpha=.42;ctx.globalCompositeOperation='multiply';ctx.strokeStyle=st.c;ctx.lineWidth=st.w;curve(ctx,q);ctx.stroke();ctx.restore();return}
+  ctx.strokeStyle=ctx.fillStyle=st.c;
+  if(n===1){ctx.beginPath();ctx.arc(x[0],y[0],w[0]/2,0,7);ctx.fill();return}
+  if(q.flat){ctx.lineWidth=w[0];curve(ctx,q);ctx.stroke();return}
+  // 굵기가 변하는 획: 곡선을 잘게 나눠 띠 조각을 잇고 한 번에 칠한다(조각마다 따로 그으면 가장자리가 울퉁불퉁해진다)
+  const X=[x[0]],Y=[y[0]],R=[w[0]/2],add=(a,b,c)=>{const m=X.length-1;if(Math.hypot(a-X[m],b-Y[m])>.15){X.push(a);Y.push(b);R.push(c)}};
+  let mx=x[0],my=y[0],mw=w[0]/2;
+  for(let i=1;i<n;i++){
+    const e=i===n-1,ex=e?x[i]:(x[i]+x[i+1])/2,ey=e?y[i]:(y[i]+y[i+1])/2,ew=e?w[i]/2:(w[i]+w[i+1])/4,c=Math.min(16,Math.ceil((Math.hypot(x[i]-mx,y[i]-my)+Math.hypot(ex-x[i],ey-y[i]))/1.5))||1;
+    for(let k=1;k<=c;k++){const t=k/c,u=1-t;add(u*u*mx+2*u*t*x[i]+t*t*ex,u*u*my+2*u*t*y[i]+t*t*ey,mw+(ew-mw)*t)}
+    mx=ex;my=ey;mw=ew}
+  const m=X.length,dot=i=>{ctx.moveTo(X[i]+R[i],Y[i]);ctx.arc(X[i],Y[i],R[i],0,TAU,true)};ctx.beginPath();dot(0);
+  if(m>1){dot(m-1);let ux,uy,ax,ay;   // a: 앞 조각과 함께 쓰는 법선
+    const dir=i=>{const dx=X[i+1]-X[i],dy=Y[i+1]-Y[i],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]};[ux,uy]=dir(0);ax=ux;ay=uy;
+    for(let i=0;i<m-1;i++){
+      let vx=ux,vy=uy,bx=ux,by=uy,cx=ux,cy=uy;
+      if(i<m-2){[vx,vy]=dir(i+1);const c=ux*vx+uy*vy;if(c>.9){const l=Math.hypot(ux+vx,uy+vy);bx=cx=(ux+vx)/l;by=cy=(uy+vy)/l}else{dot(i+1);cx=vx;cy=vy}}
+      const r=R[i],s=R[i+1];ctx.moveTo(X[i]+ax*r,Y[i]+ay*r);ctx.lineTo(X[i+1]+bx*s,Y[i+1]+by*s);ctx.lineTo(X[i+1]-bx*s,Y[i+1]-by*s);ctx.lineTo(X[i]-ax*r,Y[i]-ay*r);ctx.closePath();
+      ax=cx;ay=cy;ux=vx;uy=vy}}
+  ctx.fill();
 }
 /* 글자 상자: {id, x, y, w: 줄바꿈 폭, s: 글자 크기, c: 색, t: 내용} */
 const TF='"Noto Sans KR",system-ui,sans-serif',TLH=1.4,mctx=document.createElement('canvas').getContext('2d');
@@ -530,13 +562,25 @@ $('#file').addEventListener('change',async e=>{
 });
 
 /* ---------- 편집기 ---------- */
-const sc=$('#sc'),box=$('#pages');
-const io=new IntersectionObserver(es=>{for(const e of es){const v=views.get(e.target.dataset.id);if(!v)continue;
-  if(e.isIntersecting){if(!v.vis){v.vis=true;draw(v)}}else if(v.vis){v.vis=false;release(v)}}},{root:sc,rootMargin:'900px 0px'});
+/* 화면은 두 칸까지 나뉜다. cur·sc·box는 지금 쓰는 칸(pane)의 노트·스크롤 영역·페이지 묶음이고, 다른 칸을 누르면 setPane이 바꾼다.
+   views는 두 칸의 페이지를 함께 담고(v.pn이 칸), 같은 노트는 한 칸에만 연다. 실행 취소 기록도 함께 쓴다. */
+const panes=['',2].map(i=>{
+  const pn={el:$('#pn'+(i||1)),sc:$('#sc'+i),box:$('#pages'+i),nb:null,zoom:1,saveT:0};
+  pn.io=new IntersectionObserver(es=>{for(const e of es){const v=views.get(e.target.dataset.id);if(!v||v.el!==e.target)continue;
+    if(e.isIntersecting){if(!v.vis){v.vis=true;draw(v)}}else if(v.vis){v.vis=false;release(v)}}},{root:pn.sc,rootMargin:'900px 0px'});
+  return pn});
+let pane=panes[0],cur=null,sc=pane.sc,box=pane.box;
+const isOpen=n=>panes.some(p=>p.nb===n),other=()=>panes.find(p=>p!==pane),isSplit=()=>panes.every(p=>p.nb);
+function setPane(pn){if(pane===pn&&cur===pn.nb)return;teDone();clearSel();pane=pn;cur=pn.nb;sc=pn.sc;box=pn.box;edUI()}
+function edUI(){if(!cur)return;const s=isSplit();
+  $('#title').value=cur.title;updInfo();updBtns();$('#panes').classList.toggle('split',s);$('#panes').classList.toggle('col',innerHeight>innerWidth);
+  for(const p of panes){p.el.hidden=!p.nb;p.el.classList.toggle('on',p===pane);if(p.nb)p.el.querySelector('.ph b').textContent=p.nb.title}
+  $('#bSplit').setAttribute('aria-pressed',s);$('#bSplit').classList.toggle('on',s);$('#bSplit').hidden=!s&&!canSplit()}
+const canSplit=()=>Math.min(innerWidth,innerHeight)>=500;
 function release(v){v.cv.width=v.cv.height=1;v.cache=null}
-const scaleOf=()=>Math.min(sc.clientWidth-24,900)/PW*zoom;
+const scaleOf=pn=>Math.max(80,Math.min(pn.sc.clientWidth-24,900))/PW*pn.zoom;
 async function draw(v){
-  const s=scaleOf();let d=Math.min(window.devicePixelRatio||1,2.5);
+  const s=scaleOf(v.pn);let d=Math.min(window.devicePixelRatio||1,2.5);
   while(v.pg.w*s*d*v.pg.h*s*d>14e6&&d>1)d-=.25;
   await prep(v.pg);if(!v.vis)return;
   const W=Math.round(v.pg.w*s*d),H=Math.round(v.pg.h*s*d);
@@ -544,40 +588,78 @@ async function draw(v){
   v.k=W/v.pg.w;v.cache=null;paint(v.cv.getContext('2d'),v.pg,v.k);
 }
 function redraw(v){if(!v.vis||!v.k)return;v.cache=null;paint(v.cv.getContext('2d'),v.pg,v.k)}
-function layout(){const s=scaleOf();for(const v of views.values()){v.el.style.width=v.pg.w*s+'px';v.el.style.height=v.pg.h*s+'px';if(v.vis)draw(v)}selUI();tePos()}
+function layout(pn=pane){const s=scaleOf(pn);for(const v of views.values()){if(v.pn!==pn)continue;v.el.style.width=v.pg.w*s+'px';v.el.style.height=v.pg.h*s+'px';if(v.vis)draw(v)}selUI();tePos()}
+function wipe(pn){pn.io.disconnect();for(const[k,v]of views)if(v.pn===pn){v.vis=false;release(v);views.delete(k)}pn.box.innerHTML=''}
 function buildPages(){
-  teDone();sel=null;io.disconnect();views.clear();box.innerHTML='';
+  teDone();clearSel();wipe(pane);
   for(const pg of cur.pages){
     const el=document.createElement('div');el.className='pg';el.dataset.id=pg.id;
     const cv=document.createElement('canvas');el.append(cv);box.append(el);
-    views.set(pg.id,{pg,el,cv,cache:null,vis:false,k:0});
+    views.set(pg.id,{pn:pane,pg,el,cv,cache:null,vis:false,k:0});
   }
-  layout();for(const v of views.values())io.observe(v.el);
+  layout();for(const v of views.values())if(v.pn===pane)pane.io.observe(v.el);
 }
 function openNb(id,pid){
-  cur=nbs.find(n=>n.id===id);if(!cur)return;
-  undo=[];redo=[];zoom=1;act=null;ptrs.clear();
+  const nb=nbs.find(n=>n.id===id);if(!nb)return;
+  closeAll();undo=[];redo=[];act=null;ptrs.clear();
   const bt=$('#vCal').hidden?'노트':'일정';$('#backT').textContent=bt;$('#bBack').setAttribute('aria-label',bt+' 화면으로 돌아가기');
-  $('#title').value=cur.title;$('#lib').hidden=true;$('#ed').hidden=false;renderTools();
-  buildPages();sc.scrollTop=0;sc.scrollLeft=0;
-  const td=ymd(new Date()),tp=pid?cur.pages.find(p=>p.id===pid):isPlan(cur.pages[0])&&cur.pages.find(p=>isPlan(p)&&p.date<=td&&td<=planTo(p));if(tp&&tp!==cur.pages[0])views.get(tp.id).el.scrollIntoView({block:'start'});   // 플래너는 오늘이 있는 쪽부터
-  updInfo();updBtns();
+  $('#lib').hidden=true;$('#ed').hidden=false;renderTools();showIn(panes[0],nb,pid);
   if(!ls.get('tipShape',0)){ls.set('tipShape',1);toast('직선이나 도형을 그리고 펜을 떼지 말고 잠깐 멈추면 반듯하게 바뀌어요.')}
 }
-function flush(){teDone();if(cur&&saveT){clearTimeout(saveT);saveT=0;dbPut(cur)}}
-function save(){if(!cur)return;cur.updated=Date.now();syLater();clearTimeout(saveT);saveT=setTimeout(()=>{saveT=0;dbPut(cur)},500)}
-$('#bBack').onclick=()=>{flush();sel=null;io.disconnect();views.forEach(release);views.clear();box.innerHTML='';cur=null;$('#ed').hidden=true;$('#lib').hidden=false;renderLib();renderCal();sync()};
-$('#title').addEventListener('input',e=>{cur.title=e.target.value.trim()||'제목 없음';save()});
+/* 한 칸에 노트를 연다. pid가 있으면 그 쪽부터, 플래너는 오늘이 있는 쪽부터 */
+function showIn(pn,nb,pid){
+  if(pn.nb)closePane(pn);pn.nb=nb;pn.zoom=1;pn.el.hidden=false;setPane(pn);buildPages();sc.scrollTop=0;sc.scrollLeft=0;edUI();
+  if(isSplit())relayout();
+  const td=ymd(new Date()),tp=pid?cur.pages.find(p=>p.id===pid):isPlan(cur.pages[0])&&cur.pages.find(p=>isPlan(p)&&p.date<=td&&td<=planTo(p));if(tp)goPage(tp);
+  updInfo();
+}
+function goPage(pg){const v=views.get(pg.id);if(v)v.pn.sc.scrollTop+=v.el.getBoundingClientRect().top-v.pn.sc.getBoundingClientRect().top-(v.pn.nb.pages[0]===pg?16:0)}
+function closePane(pn){teDone();clearSel();flush(pn);wipe(pn);const gone=new Set(pn.nb.pages),keep=a=>!gone.has(a.pg);undo=undo.filter(keep);redo=redo.filter(keep);pn.nb=null}
+function closeAll(){for(const p of panes)if(p.nb)closePane(p);cur=null}
+function flush(only){if(!only)teDone();for(const p of panes)if((!only||p===only)&&p.nb&&p.saveT){clearTimeout(p.saveT);p.saveT=0;dbPut(p.nb)}}
+function save(pn=pane){const nb=pn.nb;if(!nb)return;nb.updated=Date.now();syLater();clearTimeout(pn.saveT);pn.saveT=setTimeout(()=>{pn.saveT=0;dbPut(nb)},500)}
+$('#bBack').onclick=()=>{closeAll();$('#ed').hidden=true;$('#lib').hidden=false;renderLib();renderCal();sync()};
+
+/* ---------- 나란히 보기 ----------
+   nb.sol: 이 노트에서 자른 문제를 붙이는 풀이 노트의 id */
+const solOf=n=>nbs.find(x=>x.id===n.sol&&x!==n),srcOf=n=>nbs.filter(x=>x.sol===n.id&&x!==n).sort((a,b)=>b.updated-a.updated)[0];
+async function newSol(n,pages){const nb={id:uid(),title:(n.title+' 풀이').slice(0,60),created:Date.now(),updated:Date.now(),pages};nbs.push(nb);n.sol=nb.id;save(panes.find(p=>p.nb===n));await dbPut(nb);return nb}
+async function pickNb(base){   // 옆에 열 노트 고르기
+  const L=nbs.filter(n=>!isOpen(n)).sort((a,b)=>b.updated-a.updated),pre=solOf(base);
+  if(!await ask(`<h2 data-nofocus>옆에 열 노트</h2><label class="fl">노트<select id="spN"><option value="">새 풀이 노트 만들기</option>${L.map(n=>`<option value="${esc(n.id)}"${n===pre?' selected':''}>${esc(n.title)}</option>`).join('')}</select></label><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">열기</button></div>`))return null;
+  const id=$('#spN').value;return id?nbs.find(n=>n.id===id):newSol(base,[{id:uid(),bg:'lined',w:PW,h:PH,strokes:[]}])}
+$('#bSplit').onclick=async()=>{
+  if(isSplit())return closeSide(panes[1]);
+  const base=cur;let n=solOf(base)||srcOf(base);if(!n)n=await pickNb(base);
+  if(n&&cur===base&&!isOpen(n))openSide(n)};
+function openSide(n,pid){
+  // 문제지는 왼쪽, 풀이는 오른쪽에 둔다
+  const from=cur,keep=curPg();
+  if(n.sol===from.id&&pane===panes[0]){closePane(pane);showIn(panes[1],from,keep.id);showIn(panes[0],n,pid);setPane(panes[1])}
+  else showIn(other(),n,pid);
+  if(!ls.get('tipSplit',0)){ls.set('tipSplit',1);toast('가운데 막대를 끌면 크기가 바뀌어요. 도구는 마지막에 누른 쪽에 쓰여요.')}}
+const curPg=()=>cur.pages[curIdx()];
+function closeSide(pn){const o=panes.find(p=>p!==pn);closePane(pn);setPane(o);edUI();relayout()}
+/* 칸의 크기가 바뀌었을 때: 보던 쪽을 그대로 둔다 */
+function relayout(){edUI();for(const p of panes)if(p.nb){const h=p.sc.scrollHeight||1,y=p.sc.scrollTop/h;layout(p);p.sc.scrollTop=y*p.sc.scrollHeight}updInfo()}
+for(const pn of panes)pn.el.querySelector('.ph').onclick=async e=>{
+  if(e.target.closest('[data-x]'))return closeSide(pn);setPane(pn);
+  if(e.target.closest('[data-ch]')){const o=other().nb,was=pn.nb,n=await pickNb(o);if(n&&pn.nb===was&&other().nb===o&&!isOpen(n))showIn(pn,n)}};
+{const dv=$('#dv'),root=$('#panes'),set=v=>root.style.setProperty('--r',v+'%');let R=ls.get('splitR',50),on=false;set(R);
+  dv.onpointerdown=e=>{on=true;dv.setPointerCapture(e.pointerId);e.preventDefault()};
+  dv.onpointermove=e=>{if(!on)return;const b=root.getBoundingClientRect(),c=root.classList.contains('col');R=Math.round(Math.max(25,Math.min(75,(c?(e.clientY-b.top)/b.height:(e.clientX-b.left)/b.width)*100))*10)/10;set(R)};
+  dv.onpointerup=dv.onpointercancel=()=>{if(!on)return;on=false;ls.set('splitR',R);relayout()}}
+$('#title').addEventListener('input',e=>{cur.title=e.target.value.trim()||'제목 없음';pane.el.querySelector('.ph b').textContent=cur.title;save()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
-addEventListener('pagehide',flush);
+addEventListener('pagehide',()=>flush());
 
 function curIdx(){
   const r0=sc.getBoundingClientRect(),mid=r0.top+sc.clientHeight/2;let best=0,bd=1e9;
-  cur.pages.forEach((pg,i)=>{const r=views.get(pg.id).el.getBoundingClientRect();const d=r.top<=mid&&r.bottom>=mid?0:Math.min(Math.abs(r.top-mid),Math.abs(r.bottom-mid));if(d<bd){bd=d;best=i}});
+  cur.pages.forEach((pg,i)=>{const v=views.get(pg.id);if(!v)return;const r=v.el.getBoundingClientRect();const d=r.top<=mid&&r.bottom>=mid?0:Math.min(Math.abs(r.top-mid),Math.abs(r.bottom-mid));if(d<bd){bd=d;best=i}});
   return best;
 }
 function updInfo(){if(cur)$('#pgInfo').textContent=`${curIdx()+1} / ${cur.pages.length}`}
-let raf=0;sc.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;updInfo()})});
+let raf=0;for(const p of panes)p.sc.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;updInfo()})});
 
 /* 도구 막대 */
 // 굵기 버튼 그림: 위에서 내려온 펜(형광펜·지우개)과 종이에 그은 선
@@ -614,7 +696,7 @@ $('#bPen').onclick=()=>{setPenOnly(!penOnly);toast(penOnly?'펜으로만 써요.
 
 /* 실행 취소 */
 function updBtns(){$('#bUndo').disabled=!undo.length;$('#bRedo').disabled=!redo.length;$('#bDelPg').disabled=!cur||cur.pages.length<2}
-function refresh(pg){const v=views.get(pg.id);if(v)redraw(v);save();updBtns()}
+function refresh(pg){const v=views.get(pg.id);if(v)redraw(v);save(v&&v.pn);updBtns()}
 const getArr=pg=>({strokes:pg.strokes.slice(),clips:(pg.clips||[]).slice(),texts:(pg.texts||[]).slice()});
 function setArr(pg,s){pg.strokes=s.strokes.slice();if(pg.clips||s.clips.length)pg.clips=s.clips.slice();if(pg.texts||s.texts.length)pg.texts=s.texts.slice()}
 /* 획·문제·글자를 한꺼번에 넣고 빼는 일: fn이 페이지를 바꾸고, 앞뒤 목록을 기록한다 */
@@ -646,7 +728,7 @@ $('#bAdd').onclick=async()=>{
   addPages(i,add);
 };
 function addPages(i,add){const pg=add[0];cur.pages.splice(i,0,...add);save();buildPages();updBtns();
-  requestAnimationFrame(()=>{views.get(pg.id)?.el.scrollIntoView({block:'start'});updInfo()})}
+  requestAnimationFrame(()=>{goPage(pg);updInfo()})}
 $('#pgFile').addEventListener('change',async e=>{   // 열어 둔 노트의 지금 쪽 뒤에 PDF 넣기
   const f=e.target.files[0];e.target.value='';if(!f||!cur)return;
   const nb=cur,at=cur.pages[curIdx()];$('#mbox [data-v=""]')?.click();
@@ -662,12 +744,12 @@ $('#bDelPg').onclick=async()=>{
 };
 const ZS=[.5,.65,.8,1,1.25,1.5,2,2.5,3];
 function setZoom(dir){
-  const n=dir>0?ZS.find(z=>z>zoom+.01):[...ZS].reverse().find(z=>z<zoom-.01);if(!n)return;
-  const ry=sc.scrollTop/(sc.scrollHeight||1);zoom=n;layout();sc.scrollTop=ry*sc.scrollHeight;
+  const n=dir>0?ZS.find(z=>z>pane.zoom+.01):[...ZS].reverse().find(z=>z<pane.zoom-.01);if(!n)return;
+  const ry=sc.scrollTop/(sc.scrollHeight||1);pane.zoom=n;layout();sc.scrollTop=ry*sc.scrollHeight;
   sc.scrollLeft=(sc.scrollWidth-sc.clientWidth)/2;updInfo();
 }
 $('#bZi').onclick=()=>setZoom(1);$('#bZo').onclick=()=>setZoom(-1);
-let rsT=0;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(cur){layout();updInfo()}},150)});
+let rsT=0;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(cur)relayout()},150)});
 
 /* ---------- 펜 입력 ---------- */
 function pos(e,v){const r=v.cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*v.pg.w,(e.clientY-r.top)/r.height*v.pg.h]}
@@ -693,15 +775,15 @@ function pdist(){const p=[...ptrs.values()];return p.length<2?1:Math.hypot(p[0].
 function startPinch(){
   if(!act||act.mode!=='pan'||act.pinch||ptrs.size<2||!cur)return;
   const m=avg();let el=document.elementFromPoint(m.x,m.y);el=el&&el.closest('.pg');
-  if(!el){const v=views.get(cur.pages[curIdx()].id);el=v&&v.el}if(!el)return;
+  if(!el||!box.contains(el)){const v=views.get(curPg().id);el=v&&v.el}if(!el)return;
   const r=el.getBoundingClientRect(),b=box.getBoundingClientRect();
-  act.pinch={d0:pdist(),z0:zoom,s:1,mid:m,el,fx:(m.x-r.left)/r.width,fy:(m.y-r.top)/r.height};
+  act.pinch={d0:pdist(),z0:pane.zoom,s:1,mid:m,el,fx:(m.x-r.left)/r.width,fy:(m.y-r.top)/r.height};
   box.style.transformOrigin=`${m.x-b.left}px ${m.y-b.top}px`;
 }
 function commitPinch(){
   const q=act.pinch;act.pinch=null;box.style.transform='';
   const z=Math.max(ZMIN,Math.min(ZMAX,q.z0*q.s));
-  if(Math.abs(z-zoom)>.01){zoom=z;layout()}
+  if(Math.abs(z-pane.zoom)>.01){pane.zoom=z;layout()}
   const r=q.el.getBoundingClientRect();
   sc.scrollLeft+=r.left+q.fx*r.width-q.mid.x;sc.scrollTop+=r.top+q.fy*r.height-q.mid.y;updInfo();
 }
@@ -798,7 +880,7 @@ function teDone(){
 
 /* 도형 보정: 그린 뒤 펜을 떼지 않고 잠깐 멈추면 직선·원·타원·삼각형·사각형으로 바꾼다.
    결과도 보통 획이다. 꼭짓점을 두 번 넣으면 곡선 처리(drawSt) 없이 뾰족하게 그려진다. */
-const HOLD=550,LHOLD=400,LIFT=250,TAU=Math.PI*2;   // 멈춘 시간(ms): 도형, 직선, 직선을 긋고 바로 뗄 때
+const HOLD=550,LHOLD=400,LIFT=250;   // 멈춘 시간(ms): 도형, 직선, 직선을 긋고 바로 뗄 때
 function lineTo2(A,B){let dx=B[0]-A[0],dy=B[1]-A[1];const l=Math.hypot(dx,dy),q=Math.PI/2,a=Math.atan2(dy,dx),n=Math.round(a/q)*q;
   if(Math.abs(a-n)<.085){dx=l*Math.cos(n);dy=l*Math.sin(n)}return[A,[A[0]+dx,A[1]+dy]]}
 function shapeOf(p){
@@ -851,10 +933,30 @@ function shapePts(s,pr){let P=s.P;if(s.k==='rect'||s.k==='poly')P=[P[0],...P.sli
 function holdOn(e){if(act.hx!==undefined&&Math.hypot(e.clientX-act.hx,e.clientY-act.hy)<7)return;   // 7px 안의 흔들림은 멈춘 것으로 본다
   act.hx=e.clientX;act.hy=e.clientY;act.hm=performance.now();clearTimeout(act.ht);const a=act;
   a.ht=setTimeout(()=>{if(act!==a||toShape(a,true))return;a.ht=setTimeout(()=>{if(act===a)toShape(a)},HOLD-LHOLD)},LHOLD)}
-function toShape(a,line){if(a.shape)return true;const s=shapeOf(a.st.p);if(!s||line&&s.k!=='line')return false;
+function toShape(a,line){if(a.shape)return true;if(turns(a.st.p)>2)return false;const s=shapeOf(a.st.p);if(!s||line&&s.k!=='line')return false;
   const p=a.st.p;let t=0;for(let i=2;i<p.length;i+=3)t+=p[i];a.pr=Math.round(t/(p.length/3)*100)/100;a.shape=s;a.st.p=shapePts(s,a.pr);live();return true}
 
-/* 문제 자르기 → 새 페이지 */
+/* 골뱅이로 지우기: 펜을 떼지 않고 필기 위에 동그라미를 여러 번 겹쳐 그리면 그 자리의 획을 지운다.
+   두 바퀴 반 넘게 돌았고, 크기가 16 이상이고, 선이 다른 획에 닿았을 때만. 아니면 보통 획으로 남는다(답에 동그라미 치기 등). */
+function turns(p){let sum=0,ax=p[0],ay=p[1],h=null;const g=3;
+  for(let i=3;i<p.length;i+=3){const dx=p[i]-ax,dy=p[i+1]-ay;if(Math.hypot(dx,dy)<g)continue;const a=Math.atan2(dy,dx);if(h!==null){let d=a-h;d-=TAU*Math.round(d/TAU);sum+=d}h=a;ax=p[i];ay=p[i+1]}
+  return Math.abs(sum)/TAU}
+function scribble(st,pg){
+  const p=st.p;if(st.t!=='pen'||p.length<36||turns(p)<2.5)return null;
+  const Q=[];let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9,len=0;
+  for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1];Q.push([x,y]);x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);if(i)len+=Math.hypot(x-p[i-3],y-p[i-2])}
+  if(Math.max(x2-x1,y2-y1)<16)return null;
+  Q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const half=L=>{const h=[];for(const q of L){while(h.length>1){const a=h[h.length-2],b=h[h.length-1];if((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])>0)break;h.pop()}h.push(q)}h.pop();return h};
+  const H=[...half(Q),...half([...Q].reverse())].flat();   // 골뱅이를 둘러싼 볼록한 테두리
+  const box=s=>{for(let i=0;i<s.p.length;i+=3)if(s.p[i]>x1-9&&s.p[i]<x2+9&&s.p[i+1]>y1-9&&s.p[i+1]<y2+9)return true;return s.p.length<13};   // 멀리 있는 획은 먼저 거른다
+  const touch=s=>{for(let i=0;i<p.length;i+=3)if(hit(s,p[i],p[i+1],st.w/2+1))return true;return false};
+  const near=pg.strokes.filter(box),on=near.filter(touch);if(!on.length)return null;
+  // 절반 가까이 덮인 획을 지운다. 긴 선을 조금만 덮었을 때는 같은 자리를 맴돈 경우에만 닿은 획을 지운다
+  const inside=near.filter(s=>{let n=0,k=0;for(let i=0;i<s.p.length;i+=3){k++;if(inPoly(s.p[i],s.p[i+1],H))n++}return n>=k*.4});
+  if(inside.length)return inside;
+  return len>2.2*Math.PI*((x2-x1)+(y2-y1))/2?on:null}
+
+/* 문제 자르기 → 풀이 노트의 새 페이지 */
 function cropBox(){const a=act,s=a.v.el.clientWidth/a.v.pg.w,x=Math.min(a.x0,a.x1),y=Math.min(a.y0,a.y1);
   Object.assign(a.sel.style,{left:x*s+'px',top:y*s+'px',width:Math.abs(a.x1-a.x0)*s+'px',height:Math.abs(a.y1-a.y0)*s+'px'})}
 async function finishCrop(a){
@@ -865,21 +967,31 @@ async function finishCrop(a){
   const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
   c.getContext('2d').drawImage(full,x*k,y*k,w*k,h*k,0,0,c.width,c.height);full.width=full.height=0;
   const url=c.toDataURL('image/jpeg',.92),blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
-  const bg=await ask(`<h2>새 페이지에 문제 붙이기</h2><img class="pv" src="${url}" alt="잘라낸 문제"><p>풀이를 쓸 속지를 고르세요.</p>${tplHtml()}<div class="row"><button class="btn" data-v="">취소</button></div>`,tplDraw);
-  if(!bg||!cur)return;
+  const from=cur;if(!from||!from.pages.includes(pg))return;
+  // 붙일 곳: 옆에 연 노트(이 노트의 문제지가 아니면) → 이 노트의 풀이 노트 → 새 풀이 노트. 풀이 노트 안에서 자르면 그 노트 안에
+  const o=other().nb,side=o&&o.sol!==from.id?o:null,dst=side||solOf(from),here=!dst&&!!srcOf(from);
+  const bg=await ask(`<h2 data-nofocus>문제 붙이기</h2><img class="pv" src="${url}" alt="잘라낸 문제"><label class="fl">붙일 노트<select id="cTo">${dst?`<option value="dst">${esc(dst.title)}</option>`:''}<option value="new"${here?'':dst?'':' selected'}>새 노트 ‘${esc((from.title+' 풀이').slice(0,60))}’</option><option value="here"${here?' selected':''}>이 노트의 다음 쪽</option></select></label><p style="margin-top:14px">풀이를 쓸 속지를 고르세요.</p>${tplHtml()}<div class="row"><button class="btn" data-v="">취소</button></div>`,tplDraw);
+  if(!bg||cur!==from)return;const to=$('#cTo').value;
   const pad=36,f=Math.min((PW-pad*2)/w,PH*.55/h,1.3);
   const np={id:uid(),bg,w:PW,h:PH,strokes:[],src:pg.id,clips:[{id:uid(),img:blob,x:pad,y:pad,w:r1(w*f),h:r1(h*f)}]};
-  let i=cur.pages.indexOf(pg)+1;while(i<cur.pages.length&&cur.pages[i].src===pg.id)i++;
-  cur.pages.splice(i,0,np);save();buildPages();updBtns();
   tool='pen';ls.set('tool',tool);renderTools();
-  requestAnimationFrame(()=>{views.get(np.id).el.scrollIntoView({block:'start'});updInfo()});
-  toast('문제를 새 페이지에 붙였어요. 아래 빈 곳에 풀이를 써 보세요.');
+  if(to==='here'){let i=cur.pages.indexOf(pg)+1;while(i<cur.pages.length&&cur.pages[i].src===pg.id)i++;
+    addPages(i,[np]);toast('문제를 새 페이지에 붙였어요. 아래 빈 곳에 풀이를 써 보세요.');return}
+  let nb=to==='dst'&&nbs.find(n=>n.id===dst.id);
+  if(nb){nb.pages.push(np);nb.updated=Date.now();if(from.sol!==nb.id){from.sol=nb.id;save()}}else nb=await newSol(from,[np]);
+  const pn=panes.find(p=>p.nb===nb);
+  if(pn){setPane(pn);save();buildPages();edUI();goPage(np)}
+  else{dbPut(nb);syLater();
+    if(isSplit())showIn(other(),nb,np.id);else if(canSplit())openSide(nb,np.id);else openNb(nb.id,np.id)}
+  updInfo();toast(`‘${nb.title}’에 문제를 붙였어요. 아래 빈 곳에 풀이를 써 보세요.`);
 }
 
-box.addEventListener('mousedown',e=>{if(!e.target.closest('.tedit'))e.preventDefault()}); // 새로 연 글자 상자의 초점을 빼앗지 않게
-box.addEventListener('pointerdown',e=>{
+for(const pn of panes){pn.box.addEventListener('mousedown',e=>{if(!e.target.closest('.tedit'))e.preventDefault()});   // 새로 연 글자 상자의 초점을 빼앗지 않게
+  pn.box.addEventListener('pointerdown',e=>down(e,pn),{passive:false})}
+function down(e,pn){
   if(e.target.closest('.selbar,.tedit'))return;
-  const was=!!te;teDone();   // 입력 중이었으면 이번 누름은 입력을 끝내기만 한다
+  if(act&&act.mode==='pan'&&e.pointerType==='pen'&&act.pt==='touch'){if(act.pinch)commitPinch();act=null;ptrs.clear()}   // 손바닥이 먼저 닿았어도 펜이 우선
+  const was=!!te;teDone();if(!act)setPane(pn);   // 입력 중이었으면 이번 누름은 입력을 끝내기만 한다
   const el=e.target.closest('.pg');
   if(!el){if(e.pointerType==='mouse')return;e.preventDefault();   // 페이지 사이 빈 곳: 화면 이동
     if(!act){startPan(e)}else if(act.mode==='pan'){ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});startPinch()}
@@ -893,7 +1005,6 @@ box.addEventListener('pointerdown',e=>{
     if(touch&&act.pt==='touch'){cancelAct();startPan(e);startPinch()}   // 두 번째 손가락: 이동·확대
     return;                                                  // 펜으로 쓰는 중 손바닥은 무시
   }
-  if(act&&act.mode==='pan'&&e.pointerType==='pen'&&act.pt==='touch'){if(act.pinch)commitPinch();act=null;ptrs.clear()}   // 손바닥이 먼저 닿았어도 펜이 우선
   if(act&&act.mode==='pan'){if(touch){ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});act.tap=null;startPinch()}return}
   if(tool==='hand'||(touch&&(penOnly||tool==='text'))){startPan(e);if(tool==='text'&&!was)act.tap={v,e,at:Date.now()};return}   // 펜 전용: 손가락은 이동·확대·축소만
   if(!v.vis||!v.k)return;
@@ -908,7 +1019,7 @@ box.addEventListener('pointerdown',e=>{
   ensureCache(v);const[x,y]=pos(e,v);
   if(tool==='er'){act={mode:'erase',v,id:e.pointerId,pt:e.pointerType,items:[]};eraseAt(x,y)}
   else{act={mode:'draw',v,id:e.pointerId,pt:e.pointerType,st:{t:tool,c:cfg[tool].c,w:cfg[tool].w,p:[r1(x),r1(y),prs(e)]}};holdOn(e);live()}
-},{passive:false});
+}
 
 addEventListener('pointermove',e=>{
   const p=ptrs.get(e.pointerId);if(!p||!act)return;
@@ -942,7 +1053,9 @@ function up(e){
   if(act.mode==='draw'){
     if(e.type==='pointercancel'){cancelAct();return}
     if(performance.now()-act.hm>LIFT){const p=act.st.p,n=p.length;if(Math.hypot(p[n-3]-p[0],p[n-2]-p[1])>=40)toShape(act,true)}   // 조금 일찍 뗐어도 직선은 편다
-    const{v,st}=act;v.pg.strokes.push(st);v.cache=null;undo.push({t:'add',pg:v.pg,st});redo=[];save();
+    const{v,st}=act,gone=!act.shape&&scribble(st,v.pg);
+    if(gone){act=null;ptrs.clear();const s=new Set(gone);edit(v.pg,()=>{v.pg.strokes=v.pg.strokes.filter(o=>!s.has(o))});if(ls.get('tipAt',0)<3){ls.set('tipAt',ls.get('tipAt',0)+1);toast('골뱅이로 지웠어요. 잘못 지웠으면 실행 취소를 누르세요.')}return}
+    v.pg.strokes.push(st);redraw(v);undo.push({t:'add',pg:v.pg,st});redo=[];save();
   }else if(act.items.length){undo.push({t:'er',pg:act.v.pg,items:act.items});redo=[];act.v.cache=null}
   act=null;ptrs.clear();updBtns();
 }
@@ -1148,7 +1261,7 @@ async function syPull(x,r,n,copy){
     return new Blob([await b.slice(q.o,q.o+q.n).arrayBuffer()],{type:q.t});
   };
   for(const p of nb.pages){if(p.img)p.img=await get(p.id);for(const c of p.clips||[])c.img=await get(c.id)}
-  if(n?(cur===n||n.updated!==at||!nbs.includes(n)):nbs.some(y=>y.id===nb.id)){syAgain=cur!==n;return}  // 받는 사이에 바뀜
+  if(n?(isOpen(n)||n.updated!==at||!nbs.includes(n)):nbs.some(y=>y.id===nb.id)){syAgain=!n||!isOpen(n);return}  // 받는 사이에 바뀜
   if(n&&copy){const c={...n,id:uid(),title:(n.title+' (사본)').slice(0,60)};await keep(c);nbs.push(c);x.copies++;syAgain=true}
   await keep(nb);nbs=nbs.filter(y=>y.id!==nb.id);nbs.push(nb);x.pulled++;
   await setSt({id:nb.id,fid:r.id,rev:d.rev,upd:nb.updated,refs:d.refs});
@@ -1175,12 +1288,12 @@ async function syNote(x,id){
   const known=st&&st.rev&&st.fid===r.id;
   if(dead){
     if(!known||st.upd!==n.updated)return syPush(x,n,r,st);
-    if(cur===n)return;
+    if(isOpen(n))return;
     nbs=nbs.filter(y=>y!==n);await dbDel(id);x.pulled++;return delSt(id);
   }
   const mine=!known||st.upd!==n.updated,theirs=!known||st.rev!==rev;
   if(mine&&!theirs)return syPush(x,n,r,st);
-  if(theirs&&cur!==n)return syPull(x,r,n,mine&&ap(r).upd!==String(n.updated));
+  if(theirs&&!isOpen(n))return syPull(x,r,n,mine&&ap(r).upd!==String(n.updated));
 }
 /* 일정은 파일 하나(k=cal). 항목마다 늦게 고친 쪽으로 합친 다음, 드라이브 것과 다르면 올린다. */
 async function syCal(x){
@@ -1206,7 +1319,7 @@ async function syAll(){
       try{await syNote(x,id)}catch(e){if(e.status===401||e.status===403||e.why==='local'||e instanceof TypeError)throw e;x.bad++;console.warn('sync',id,e)}
     }
     try{await syCal(x)}catch(e){if(e.status===401||e.status===403||e.why==='local'||e instanceof TypeError)throw e;x.calBad=1;console.warn('sync cal',e)}
-    if(x.pulled)for(const n of nbs.filter(y=>pristine(y)&&!sy.has(y.id)&&y!==cur)){if(nbs.length<2)break;nbs=nbs.filter(y=>y!==n);await dbDel(n.id)}
+    if(x.pulled)for(const n of nbs.filter(y=>pristine(y)&&!sy.has(y.id)&&!isOpen(y))){if(nbs.length<2)break;nbs=nbs.filter(y=>y!==n);await dbDel(n.id)}
   }finally{if(x.pulled&&!cur)renderLib()}
   return x;
 }
