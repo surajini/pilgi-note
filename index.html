@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>수밍노트</title>
+<title>숨노트</title>
 <meta name="claude:search" content="굿노트처럼 손글씨로 필기하는 디지털 노트 앱입니다. 펜, 형광펜, 지우개로 빈 종이·줄 노트·모눈 노트나 불러온 PDF 위에 쓰고, 여러 노트와 페이지를 관리하고 PDF로 내보냅니다. 태블릿과 스마트폰 브라우저에서 스타일러스나 손가락으로 씁니다.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#24262b" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="수밍노트">
+<meta name="apple-mobile-web-app-title" content="숨노트">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -213,7 +213,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 #show:not(.bar){cursor:none}
 </style>
 <section id="show" hidden><div id="shS"></div>
-  <div id="shW"><p id="shM" role="status">준비하는 중…</p><div id="shC">··· ···</div><p id="shH">아이패드에서 수밍노트를 열고 ‘교실 화면’ 버튼 <svg class="ic" style="width:1.3em;height:1.3em;vertical-align:-.3em" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg>을 누른 다음 이 숫자를 적으세요.</p></div>
+  <div id="shW"><p id="shM" role="status">준비하는 중…</p><div id="shC">··· ···</div><p id="shH">아이패드에서 숨노트를 열고 ‘교실 화면’ 버튼 <svg class="ic" style="width:1.3em;height:1.3em;vertical-align:-.3em" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg>을 누른 다음 이 숫자를 적으세요.</p></div>
   <div id="shB" hidden></div>
   <div class="shb"><button id="shF" class="btn">전체 화면</button><button id="shN" class="btn">새 숫자</button><button id="shX" class="btn">닫기</button></div>
 </section>
@@ -1185,7 +1185,7 @@ $('#bBackup').onclick=async()=>{
   if(k==='in'){$('#bkFile').click();return}
   if(k!=='out')return;
   if(!nbs.length&&!liveEv().length){toast('백업할 노트가 없어요.');return}
-  const d=new Date(),z=n=>String(n).padStart(2,'0'),name=`수밍노트-백업-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.pilgi`;
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),name=`숨노트-백업-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.pilgi`;
   try{
     const blob=packNotes(nbs),dl=await getDl();
     if(dl)await dl.save({filename:name,data:blob});else if(!await saveFile(name,blob,'백업 파일이'))return;
@@ -1214,13 +1214,13 @@ $('#bkFile').addEventListener('change',async e=>{
 showBk();
 
 /* ---------- 구글 드라이브 동기화 ----------
-   각자 자기 드라이브의 '수밍노트' 폴더에 저장한다. 권한은 drive.file(이 앱이 만든 파일만).
+   각자 자기 드라이브의 '숨노트' 폴더에 저장한다. 권한은 drive.file(이 앱이 만든 파일만).
    노트 = JSON 파일 하나(k=note) + 이미지 묶음(k=img, 한 번 올리면 안 바뀜). 파일 정보는 appProperties에 둔다.
    rev: 올릴 때마다 새로 만드는 값. 마지막으로 본 rev와 다르면 드라이브가, updated가 다르면 이 기기가 바뀐 것이다.
    둘 다 바뀌었으면 드라이브 것을 받고 이 기기 것은 사본으로 남긴다. 지운 노트는 del=1인 빈 파일로 남겨 다른 기기에 알린다. */
 const GID='790128953211-m3g3u72lit86sgijknjntbv9e82m4gme.apps.googleusercontent.com'; // 구글 OAuth 클라이언트 ID(비밀 값 아님). 비어 있으면 동기화 버튼을 숨긴다.
 const GSCOPE='https://www.googleapis.com/auth/drive.file',GAPI='https://www.googleapis.com/',SYNC_ON=!!GID&&!window.claude&&!SHOW;
-const FIELDS='id,name,createdTime,trashed,appProperties',BUNDLE=16e6;
+const DIR='숨노트',FIELDS='id,name,createdTime,trashed,appProperties',BUNDLE=16e6;
 let gd=ls.get('gd',{}),sdb=null,syT=0,syRun=null,syAgain=false,syMsg='';
 const sy=new Map(); // 노트 id → {id, fid, rev, upd, refs, pend?, pendUpd?, del?}
 const setGd=o=>{Object.assign(gd,o);ls.set('gd',gd);syUI()};
@@ -1368,7 +1368,8 @@ async function syAll(){
   const x={files:await gList(),notes:new Map(),pulled:0,copies:0,bad:0};
   x.have=new Set(x.files.map(f=>f.id));
   for(const f of x.files)if(ap(f).k==='note'&&!x.notes.has(ap(f).nid))x.notes.set(ap(f).nid,f);
-  x.folder=x.files.find(f=>ap(f).k==='folder')?.id||(await(await gf('drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'수밍노트',mimeType:'application/vnd.google-apps.folder',appProperties:{k:'folder'}})})).json()).id;
+  {const f=x.files.find(f=>ap(f).k==='folder');if(f&&f.name!==DIR)try{await gf('drive/v3/files/'+f.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:DIR})})}catch(e){}}   // 앱 이름을 바꾸기 전에 만든 폴더
+  x.folder=x.files.find(f=>ap(f).k==='folder')?.id||(await(await gf('drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:DIR,mimeType:'application/vnd.google-apps.folder',appProperties:{k:'folder'}})})).json()).id;
   try{
     for(const id of new Set([...nbs.map(n=>n.id),...x.notes.keys(),...sy.keys()])){
       try{await syNote(x,id)}catch(e){if(e.status===401||e.status===403||e.why==='local'||e instanceof TypeError)throw e;x.bad++;console.warn('sync',id,e)}
@@ -1399,7 +1400,7 @@ function syLater(){if(gd.on){clearTimeout(syT);syT=setTimeout(sync,20000)}}
 async function syDeleted(id){const s=sy.get(id);if(s&&(s.fid||s.pend))await setSt({id,fid:s.fid,rev:s.rev,del:true});else if(s)await delSt(id);sync()}
 $('#bSync').onclick=async()=>{
   if(gd.on)return hasTok()?sync(true):gLogin();
-  if(await ask('<h2>구글 드라이브 연결</h2><p>내 구글 계정으로 로그인하면 노트가 내 드라이브의 ‘수밍노트’ 폴더에 저장돼요. 다른 기기에서도 같은 계정으로 연결하면 노트를 이어서 쓸 수 있어요.</p><p>이 기기에 있는 노트도 모두 올라가요. 앱은 자기가 만든 파일만 볼 수 있어요. <a href="privacy.html" target="_blank">개인정보 안내</a></p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">구글로 로그인</button></div>'))gLogin();
+  if(await ask('<h2>구글 드라이브 연결</h2><p>내 구글 계정으로 로그인하면 노트가 내 드라이브의 ‘숨노트’ 폴더에 저장돼요. 다른 기기에서도 같은 계정으로 연결하면 노트를 이어서 쓸 수 있어요.</p><p>이 기기에 있는 노트도 모두 올라가요. 앱은 자기가 만든 파일만 볼 수 있어요. <a href="privacy.html" target="_blank">개인정보 안내</a></p><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">구글로 로그인</button></div>'))gLogin();
 };
 $('#syInfo').onclick=async e=>{
   if(e.target.id!=='syOff')return;
@@ -1414,7 +1415,7 @@ document.addEventListener('visibilitychange',()=>sync());
    받는 쪽은 처음 연결한 기기의 key만 다시 받는다. 화면에 뜬 숫자를 본 다른 사람이 끼어들지 못하게 하기 위해서다.
    보내는 것(JSON 문자열): hi{key}, view{v}, page{g, o: 획 번호 순서, a: 새 획}, live{i, f: 시작 위치, s, p}, end, hb, bye / 이미지만 {k:'img', id, t, b}
    받는 쪽이 보내는 것: ok, no, need{ids}, hb */
-const PJS=CDN+'peerjs/1.5.5/peerjs.min.js',PID='suming-note-',CAST_OK=!window.claude&&'RTCPeerConnection' in window;
+const PJS=CDN+'peerjs/1.5.5/peerjs.min.js',PID='suum-note-',CAST_OK=!window.claude&&'RTCPeerConnection' in window;
 const put=(q,o)=>{try{if(q&&q.open)q.send(o.b?o:JSON.stringify(o))}catch(e){}},msgOf=d=>{try{return typeof d==='string'?JSON.parse(d):d||{}}catch(e){return{}}};
 const rnd=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>x.toString(16).padStart(2,'0')).join('');
 let wl=null;async function awake(on){try{if(!on){await wl?.release();wl=null}else if(!document.hidden)wl=await navigator.wakeLock.request('screen')}catch(e){}}
@@ -1573,7 +1574,7 @@ if(!window.claude){
 }
 $('#bInst').onclick=async()=>{
   if(instEv){const e=instEv;instEv=null;$('#bInst').hidden=true;e.prompt();return}
-  await ask('<h2>홈 화면에 설치</h2><p>1. Safari의 공유 버튼을 누르세요.<br>2. ‘홈 화면에 추가’를 고르세요.<br>3. 이제 홈 화면의 수밍노트 아이콘으로 여세요.</p><p>설치한 앱과 Safari는 노트를 따로 저장해요. 먼저 설치한 다음 앱에서 필기를 시작하세요.</p><div class="row"><button class="btn pri" data-v="1">확인</button></div>');
+  await ask('<h2>홈 화면에 설치</h2><p>1. Safari의 공유 버튼을 누르세요.<br>2. ‘홈 화면에 추가’를 고르세요.<br>3. 이제 홈 화면의 숨노트 아이콘으로 여세요.</p><p>설치한 앱과 Safari는 노트를 따로 저장해요. 먼저 설치한 다음 앱에서 필기를 시작하세요.</p><div class="row"><button class="btn pri" data-v="1">확인</button></div>');
 };
 
 /* ---------- 시작 ---------- */

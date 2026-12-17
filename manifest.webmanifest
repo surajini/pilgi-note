@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "수밍노트",
-  "short_name": "수밍노트",
+  "name": "숨노트",
+  "short_name": "숨노트",
   "description": "손글씨로 필기하고 PDF 위에 쓰는 노트",
   "lang": "ko",
   "start_url": "./",
