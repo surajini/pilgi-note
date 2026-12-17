@@ -54,6 +54,8 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 </style>
 <style>
 .tabs{display:flex;gap:4px;max-width:1240px;margin:0 auto;padding:16px 20px 0}
+/* 아이패드 창 모드: 왼쪽 위에 겹쳐 나오는 창 버튼(닫기·최소화·확대) 자리를 비운다 */
+.win .tabs,.win #ed .top{padding-left:96px}
 .tabs button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:transparent;color:var(--mute);font-weight:700}
 .tabs button.on{background:var(--acc2);color:var(--acc)}
 .tabs+div .lh{padding-top:16px}
@@ -1391,6 +1393,10 @@ document.addEventListener('visibilitychange',()=>sync());
 /* ---------- 앱 설치(PWA) ---------- */
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+/* 아이패드의 설치한 앱이 화면을 다 채우지 않으면 창 모드로 본다(위아래 60은 상태 표시줄 몫) */
+function winMode(){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height),full=(w,h)=>Math.abs(innerWidth-w)<3&&innerHeight>h-60;
+  document.documentElement.classList.toggle('win',isIOS&&standalone&&a>=700&&!full(a,b)&&!full(b,a))}
+winMode();addEventListener('resize',winMode);
 let instEv=null;
 if(!window.claude){
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
