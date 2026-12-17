@@ -194,6 +194,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .box label{display:block;font-size:14px;color:var(--mute)}
 .box input{display:block;width:100%;margin-top:6px;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);-webkit-user-select:text;user-select:text}
 .tpl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}
+.tpl.six{grid-template-columns:repeat(3,minmax(0,1fr))}.six .tp canvas{width:min(84px,calc(100% - 8px))}
 .tp{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 4px;display:grid;gap:8px;justify-items:center;font-size:13px;white-space:nowrap}
 .tp:hover{border-color:var(--acc)}
 .tp canvas{width:calc(100% - 8px);height:auto;box-shadow:0 1px 3px rgba(0,0,0,.15)}
@@ -216,7 +217,7 @@ const COVERS=['#2f5bea','#e8590c','#2b8a3e','#c2255c','#0c8599','#7048e8','#4950
 const COL={pen:['#1d1e22','#2f5bea','#e03131','#2b8a3e','#f08c00'],hl:['#ffe066','#8ce99a','#74c0fc','#ffa8a8','#d0bfff']};
 COL.text=COL.pen;
 const SIZ={text:[14,18,22,26,32,38,48],pen:[.7,1,1.5,2,3,4,5.5,8],hl:[6,10,14,18,23,28,36],er:[6,10,20,30,40,60]};
-const TPL=[['blank','빈 종이'],['lined','줄 노트'],['grid','모눈 노트'],['axes','좌표평면']];
+const TPL=[['blank','빈 종이'],['lined','줄 노트'],['grid','모눈 노트'],['axes','좌표평면']],PLAN=[['month','월간 플래너'],['week','주간 플래너']],isPlan=pg=>pg.bg==='month'||pg.bg==='week';
 
 /* ---------- 저장소 (IndexedDB, 실패 시 메모리) ---------- */
 const mem=new Map();let idb=null;
@@ -236,7 +237,49 @@ let penOnly=ls.get('penOnly',false),penSeen=penOnly;
 const imgs=new Map(),views=new Map(),ptrs=new Map();
 
 /* ---------- 그리기 ---------- */
+/* 플래너 속지: pg.date는 월간이면 그달 1일, 주간이면 월요일. 달력 일정은 저장하지 않고 그릴 때마다 칸 아래쪽에 찍는다(위쪽은 손글씨 자리). */
+const PF='"Noto Sans KR",system-ui,sans-serif',monOf=s=>addD(s,-(dOf(s).getDay()+6)%7),planDate=(k,d)=>k==='month'?d.slice(0,8)+'01':monOf(d);
+const planTo=pg=>{if(pg.bg==='week')return addD(pg.date,6);const d=dOf(pg.date);return ymd(new Date(d.getFullYear(),d.getMonth()+1,0))};
+const weekName=s=>{const a=dOf(s),b=dOf(addD(s,6));return`${a.getFullYear()}년 ${a.getMonth()+1}월 ${a.getDate()}일 ~ ${b.getMonth()===a.getMonth()?'':b.getMonth()+1+'월 '}${b.getDate()}일`};
+function planEv(ctx,d,x,y,w,max,fs,time){   // y: 칸 바닥
+  const a=onDay(d),n=a.length>max?max-1:a.length,L=fs*1.45,rows=a.slice(0,n);let Y=y-L*(n+(a.length>max))+L*.72;
+  ctx.font=`400 ${fs}px ${PF}`;ctx.textAlign='left';
+  for(const e of rows){const s=fs*.62,c=eCol(e);
+    if(e.k==='todo'){ctx.strokeStyle=ctx.fillStyle=c;ctx.lineWidth=1;isDone(e,d)?ctx.fillRect(x,Y-s,s,s):ctx.strokeRect(x+.5,Y-s+.5,s-1,s-1)}else{ctx.fillStyle=c;ctx.fillRect(x,Y-fs*.85,2.5,fs*1.1)}
+    let t=(time&&e.s?e.s+' ':'')+e.t;const W=w-fs*.95;if(ctx.measureText(t).width>W){while(t&&ctx.measureText(t+'…').width>W)t=t.slice(0,-1);t+='…'}
+    ctx.fillStyle='#6b6f78';ctx.fillText(t,x+fs*.95,Y);Y+=L}
+  if(a.length>max){ctx.fillStyle='#6b6f78';ctx.fillText(`+${a.length-n}개`,x+fs*.95,Y)}
+}
+function planBg(ctx,pg){
+  const d0=/^\d{4}-\d\d-\d\d$/.test(pg.date)?pg.date:planDate(pg.bg,ymd(new Date())),D=dOf(d0),G='#d5dae3',INK='#3b404c',RED='#d6453d',x0=28,W=pg.w-56;
+  const line=(a,b,c,d)=>{ctx.moveTo(a,b);ctx.lineTo(c,d)},txt=(t,x,y,f,c,al='left')=>{ctx.font=f+' '+PF;ctx.fillStyle=c;ctx.textAlign=al;ctx.fillText(t,x,y)};
+  ctx.textBaseline='alphabetic';ctx.strokeStyle=G;ctx.lineWidth=1;
+  if(pg.bg==='month'){
+    const M=D.getMonth(),Y=D.getFullYear(),off=new Date(Y,M,1).getDay(),last=new Date(Y,M+1,0).getDate(),R=Math.ceil((off+last)/7),y0=102,y1=y0+(pg.h-y0-168),cw=W/7,ch=(y1-y0)/R;
+    txt(`${Y}년 ${M+1}월`,x0,58,'700 28px',INK);
+    [...WD].forEach((w,i)=>txt(w,x0+cw*(i+.5),92,'500 13px',i?'#6b6f78':RED,'center'));
+    ctx.strokeStyle=G;ctx.beginPath();for(let r=0;r<=R;r++)line(x0,y0+ch*r,x0+W,y0+ch*r);for(let c=0;c<=7;c++)line(x0+cw*c,y0,x0+cw*c,y1);ctx.stroke();
+    for(let n=1;n<=last;n++){const i=off+n-1,x=x0+cw*(i%7),y=y0+ch*(i/7|0);txt(n,x+7,y+20,'500 15px',i%7?INK:RED);planEv(ctx,ymd(new Date(Y,M,n)),x+5,y+ch-4,cw-9,4,10.5)}
+    txt('메모',x0,y1+30,'500 14px','#6b6f78');ctx.strokeStyle=G;ctx.beginPath();for(let y=y1+62;y<pg.h-24;y+=32)line(x0,y,x0+W,y);ctx.stroke();
+  }else{
+    const y0=82,cw=W/2,ch=(pg.h-y0-28)/4;txt(weekName(d0),x0,56,'700 24px',INK);
+    ctx.strokeStyle=G;ctx.beginPath();for(let r=0;r<=4;r++)line(x0,y0+ch*r,x0+W,y0+ch*r);for(let c=0;c<=2;c++)line(x0+cw*c,y0,x0+cw*c,y0+ch*4);ctx.stroke();
+    for(let i=0;i<7;i++){const s=addD(d0,i),q=dOf(s),x=x0+cw*(i%2),y=y0+ch*(i/2|0),c=i===6?RED:INK;txt(q.getDate(),x+12,y+28,'700 20px',c);txt(WD[q.getDay()],x+42,y+27,'500 14px',i===6?RED:'#6b6f78');planEv(ctx,s,x+12,y+ch-8,cw-24,7,12.5,true)}
+    txt('메모',x0+cw+12,y0+ch*3+27,'500 14px','#6b6f78');
+  }
+}
+/* 플래너를 고르면 시작과 장수를 묻고 빈 페이지들을 만든다 */
+async function planPages(k,from){
+  const base=planDate(k,ymd(new Date())),next=(s,i)=>{if(k==='week')return addD(s,7*i);const d=dOf(s);return ymd(new Date(d.getFullYear(),d.getMonth()+i,1))},list=[...Array(k==='week'?57:27)].map((_,i)=>next(base,i-(k==='week'?4:3)));
+  if(from&&!list.includes(from))list.unshift(from);
+  const nm=s=>k==='week'?weekName(s):`${+s.slice(0,4)}년 ${+s.slice(5,7)}월`,cs=k==='week'?[1,2,4,8,12,20]:[1,2,3,6,12],v=await ask(`<h2 data-nofocus>${k==='week'?'주간':'월간'} 플래너</h2><p>날짜는 자동으로 채워지고, ‘일정’에 적은 내용이 날짜 칸에 작게 보여요.</p><label class="fl">시작<select id="pS">${list.map(s=>`<option value="${s}"${s===(from||base)?' selected':''}>${nm(s)}${s===base?(k==='week'?' (이번 주)':' (이번 달)'):''}</option>`).join('')}</select></label><label class="fl">만들 분량<select id="pN">${cs.map(n=>`<option value="${n}"${n===(k==='week'?4:3)?' selected':''}>${n}${k==='week'?'주':'개월'} (${n}쪽)</option>`).join('')}</select></label><div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">만들기</button></div>`);
+  if(!v)return null;const s=$('#pS').value,n=+$('#pN').value;
+  return[...Array(n)].map((_,i)=>({id:uid(),bg:k,date:next(s,i),w:PW,h:PH,strokes:[]}));
+}
+function planRedraw(){calDirty=true;if(cur)for(const v of views.values())if(isPlan(v.pg)&&(!act||act.v!==v))redraw(v)}
+let calDirty=false;
 function bgPat(ctx,pg){
+  if(isPlan(pg))return planBg(ctx,pg);
   if(pg.bg==='lined'){ctx.strokeStyle='#c9d6ec';ctx.lineWidth=1;ctx.beginPath();for(let y=112;y<pg.h-40;y+=34){ctx.moveTo(36,y);ctx.lineTo(pg.w-36,y)}ctx.stroke();ctx.strokeStyle='#f0b4b4';ctx.beginPath();ctx.moveTo(100,36);ctx.lineTo(100,pg.h-36);ctx.stroke()}
   else if(pg.bg==='grid'||pg.bg==='axes'){ctx.strokeStyle='#e0e5ed';ctx.lineWidth=1;ctx.beginPath();for(let x=13;x<=pg.w;x+=24){ctx.moveTo(x,0);ctx.lineTo(x,pg.h)}for(let y=13;y<=pg.h;y+=24){ctx.moveTo(0,y);ctx.lineTo(pg.w,y)}ctx.stroke()}
   if(pg.bg==='axes'){
@@ -299,6 +342,7 @@ async function prep(pg){
   const jobs=(pg.clips||[]).map(c=>loadImg(c.id,c.img));
   if(pg.bg==='pdf')jobs.push(loadImg(pg.id,pg.img));
   if(pg.texts&&pg.texts.length&&document.fonts)jobs.push(document.fonts.load('20px "Noto Sans KR"',pg.texts.map(o=>o.t).join('')).catch(()=>{}));
+  if(isPlan(pg)&&document.fonts){const t='0123456789+…~: 년월일화수목금토메모개'+liveEv().map(e=>e.t).join('');for(const w of [400,500,700])jobs.push(document.fonts.load(w+' 20px "Noto Sans KR"',w===400?t:t.slice(0,24)).catch(()=>{}))}
   await Promise.all(jobs);
 }
 
@@ -306,6 +350,7 @@ async function prep(pg){
 const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}월 ${d.getDate()}일`};
 const coverOf=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))|0;return COVERS[Math.abs(h)%COVERS.length]};
 function renderLib(){
+  calDirty=false;
   nbs.sort((a,b)=>b.updated-a.updated);
   const g=$('#grid');
   g.innerHTML=nbs.map(n=>`<div class="card" data-id="${esc(n.id)}"><button class="cov" style="--c:${coverOf(n.id)}" data-open aria-label="${esc(n.title)} 열기"><canvas></canvas></button><div class="meta"><div><b>${esc(n.title)}</b><span>${n.pages.length}쪽 · ${fmt(n.updated)}</span></div><button class="ib" data-del aria-label="${esc(n.title)} 삭제"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>`).join('');
@@ -336,15 +381,16 @@ function ask(html,setup){return new Promise(res=>{
   b.onclick=e=>{const t=e.target.closest('[data-v]');if(t)done(t.dataset.v)};
   if(!b.querySelector('[data-nofocus]'))(b.querySelector('input')||b.querySelector('[data-v]'))?.focus();
 })}
-const tplHtml=()=>`<div class="tpl">${TPL.map(([k,t])=>`<button class="tp" data-v="${k}"><canvas data-t="${k}"></canvas><span>${t}</span></button>`).join('')}</div>`;
+const tplHtml=more=>`<div class="tpl${more?' six':''}">${[...TPL,...(more?PLAN:[])].map(([k,t])=>`<button class="tp" data-v="${k}"><canvas data-t="${k}"></canvas><span>${t}</span></button>`).join('')}</div>`;
 function tplDraw(b){b.querySelectorAll('canvas[data-t]').forEach(cv=>{cv.width=120;cv.height=170;paint(cv.getContext('2d'),{w:PW,h:PH,bg:cv.dataset.t,strokes:[]},120/PW)})}
 function busy(t){$('#busy').hidden=!t;if(t)$('#busyT').textContent=t}
 let toastT=0;function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>el.hidden=true,3200)}
 
 $('#bNew').onclick=async()=>{
-  const k=await ask(`<h2>새 노트</h2><label>제목<input value="새 노트" maxlength="60"></label>${tplHtml()}<div class="row"><button class="btn" data-v="">취소</button></div>`,tplDraw);
-  if(!k)return;
-  const nb={id:uid(),title:(ask.input||'').trim()||'새 노트',created:Date.now(),updated:Date.now(),pages:[{id:uid(),bg:k,w:PW,h:PH,strokes:[]}]};
+  const k=await ask(`<h2>새 노트</h2><label>제목<input value="새 노트" maxlength="60"></label>${tplHtml(1)}<div class="row"><button class="btn" data-v="">취소</button></div>`,tplDraw);
+  if(!k)return;let title=(ask.input||'').trim()||'새 노트',pages=[{id:uid(),bg:k,w:PW,h:PH,strokes:[]}];
+  if(isPlan(pages[0])){pages=await planPages(k);if(!pages)return;if(title==='새 노트')title=(k==='week'?'주간':'월간')+' 플래너'}
+  const nb={id:uid(),title,created:Date.now(),updated:Date.now(),pages};
   nbs.push(nb);await dbPut(nb);openNb(nb.id);
 };
 
@@ -356,9 +402,9 @@ const z2=n=>String(n).padStart(2,'0'),ymd=d=>`${d.getFullYear()}-${z2(d.getMonth
 let day=ymd(new Date()),mon=day.slice(0,7);
 function openCdb(){return new Promise(r=>{try{const q=indexedDB.open('pilgi-cal',1);q.onupgradeneeded=()=>q.result.createObjectStore('ev',{keyPath:'id'});q.onerror=()=>r();q.onsuccess=()=>{cdb=q.result;const a=cdb.transaction('ev').objectStore('ev').getAll();a.onsuccess=()=>{for(const e of a.result)cal.set(e.id,e);r()};a.onerror=()=>r()}}catch(e){r()}})}
 function cPut(list){for(const e of list)cal.set(e.id,e);if(!cdb)return Promise.resolve(false);return new Promise(r=>{try{const t=cdb.transaction('ev','readwrite');for(const e of list)t.objectStore('ev').put(e);t.oncomplete=()=>r(true);t.onerror=t.onabort=()=>r(false)}catch(e){r(false)}})}
-async function setEv(e){const o=cal.get(e.id),ok=cPut([{...e,u:Math.max(Date.now(),o?o.u+1:0)}]);renderCal();syLater();if(!await ok)toast('일정을 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.')}
+async function setEv(e){const o=cal.get(e.id),ok=cPut([{...e,u:Math.max(Date.now(),o?o.u+1:0)}]);planRedraw();renderCal();syLater();if(!await ok)toast('일정을 기기에 저장하지 못했어요. 저장 공간을 확인해 주세요.')}
 const okEv=e=>e&&typeof e.id==='string'&&Number.isFinite(e.u)&&(e.del||typeof e.t==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&(!e.to||/^\d{4}-\d\d-\d\d$/.test(e.to))&&['w','x','dn'].every(k=>!e[k]||Array.isArray(e[k])));
-async function calMerge(list){const a=list.filter(e=>okEv(e)&&!(cal.get(e.id)?.u>=e.u));if(a.length){if(!await cPut(a)&&cdb)throw Object.assign(new Error('storage'),{why:'local'});renderCal()}return a.length}
+async function calMerge(list){const a=list.filter(e=>okEv(e)&&!(cal.get(e.id)?.u>=e.u));if(a.length){if(!await cPut(a)&&cdb)throw Object.assign(new Error('storage'),{why:'local'});planRedraw();renderCal()}return a.length}
 const sigOf=l=>{let s=0,n=0;for(const e of l){s+=e.u%1e9;n++}return n+':'+s};
 const liveEv=()=>[...cal.values()].filter(e=>!e.del),isOn=(e,d)=>d>=e.d&&d<=(e.to||(e.w?'9999':e.d))&&(!e.w||e.w.includes(dOf(d).getDay()))&&!(e.x&&e.x.includes(d));
 const isDone=(e,d)=>e.w?!!(e.dn&&e.dn.includes(d)):!!e.done;
@@ -377,7 +423,7 @@ function renderCal(){
   $('#qa').value=qv;if(qf)$('#qa').focus();
   $('#calT').textContent=gd.on?'노트와 함께 구글 드라이브에 저장돼요.':'이 기기에만 저장돼요. 노트 화면에서 백업하거나 드라이브에 연결해 두세요.';
 }
-function showTab(t){ls.set('tab',t);$('#vNotes').hidden=t!=='notes';$('#vCal').hidden=t!=='cal';document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===t);b.setAttribute('aria-pressed',b.dataset.tab===t)});renderCal()}
+function showTab(t){ls.set('tab',t);if(t==='notes'&&calDirty)renderLib();$('#vNotes').hidden=t!=='notes';$('#vCal').hidden=t!=='cal';document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===t);b.setAttribute('aria-pressed',b.dataset.tab===t)});renderCal()}
 $('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab)};
 $('#month').onclick=e=>{const m=e.target.closest('[data-m]'),d=e.target.closest('[data-d]');
   if(m){const k=+m.dataset.m;if(k){const[y,q]=mon.split('-');mon=ymd(new Date(+y,q-1+k,1)).slice(0,7)}else{day=ymd(new Date());mon=day.slice(0,7)}}
@@ -484,7 +530,9 @@ function openNb(id){
   cur=nbs.find(n=>n.id===id);if(!cur)return;
   undo=[];redo=[];zoom=1;act=null;ptrs.clear();
   $('#title').value=cur.title;$('#lib').hidden=true;$('#ed').hidden=false;renderTools();
-  buildPages();sc.scrollTop=0;sc.scrollLeft=0;updInfo();updBtns();
+  buildPages();sc.scrollTop=0;sc.scrollLeft=0;
+  const td=ymd(new Date()),tp=isPlan(cur.pages[0])&&cur.pages.find(p=>isPlan(p)&&p.date<=td&&td<=planTo(p));if(tp&&tp!==cur.pages[0])views.get(tp.id).el.scrollIntoView({block:'start'});   // 플래너는 오늘이 있는 쪽부터
+  updInfo();updBtns();
   if(!ls.get('tipShape',0)){ls.set('tipShape',1);toast('직선이나 도형을 그리고 펜을 떼지 말고 잠깐 멈추면 반듯하게 바뀌어요.')}
 }
 function flush(){teDone();if(cur&&saveT){clearTimeout(saveT);saveT=0;dbPut(cur)}}
@@ -563,9 +611,10 @@ document.addEventListener('keydown',e=>{if(!cur||!$('#modal').hidden||/INPUT|TEX
 
 /* 페이지 관리 */
 $('#bAdd').onclick=async()=>{
-  const k=await ask(`<h2>페이지 추가</h2><p>지금 보고 있는 페이지 뒤에 넣어요.</p>${tplHtml()}<div class="row"><button class="btn" data-v="">취소</button></div>`,tplDraw);
-  if(!k)return;const i=curIdx()+1,pg={id:uid(),bg:k,w:PW,h:PH,strokes:[]};
-  cur.pages.splice(i,0,pg);save();buildPages();updBtns();
+  const k=await ask(`<h2>페이지 추가</h2><p>지금 보고 있는 페이지 뒤에 넣어요.</p>${tplHtml(1)}<div class="row"><button class="btn" data-v="">취소</button></div>`,tplDraw);
+  if(!k)return;let i=curIdx()+1,add=[{id:uid(),bg:k,w:PW,h:PH,strokes:[]}];
+  if(isPlan(add[0])){const had=cur.pages.filter(p=>p.bg===k&&p.date).sort((a,b)=>a.date.localeCompare(b.date)).pop();add=await planPages(k,had&&addD(planTo(had),1));if(!add||!cur)return;if(had)i=cur.pages.indexOf(had)+1}   // 쓰던 플래너가 있으면 그 뒤로 이어서
+  const pg=add[0];cur.pages.splice(i,0,...add);save();buildPages();updBtns();
   requestAnimationFrame(()=>{views.get(pg.id).el.scrollIntoView({block:'start'});updInfo()});
 };
 $('#bDelPg').onclick=async()=>{
@@ -1177,7 +1226,7 @@ $('#bInst').onclick=async()=>{
   if(!window.claude)navigator.storage?.persist?.().catch(()=>{});
   nbs=await dbAll();
   if(!nbs.length){const nb={id:uid(),title:'첫 노트',created:Date.now(),updated:Date.now(),pages:[{id:uid(),bg:'lined',w:PW,h:PH,strokes:[]},{id:uid(),bg:'grid',w:PW,h:PH,strokes:[]}]};nbs.push(nb);await dbPut(nb)}
-  renderLib();await openCdb();showTab(ls.get('tab','notes')==='cal'?'cal':'notes');
+  await openCdb();renderLib();showTab(ls.get('tab','notes')==='cal'?'cal':'notes');
   if(SYNC_ON){await openSdb();await gReturn();syUI();sync()}
 })();
 }
