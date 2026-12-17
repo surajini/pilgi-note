@@ -63,7 +63,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .mg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .mg>span{text-align:center;font-size:13px;color:var(--mute);padding:4px 0;border-bottom:1px solid var(--line)}
 .mg>span:first-child,.day.sun>i{color:#d6453d}
-.day{display:flex;flex-direction:column;gap:2px;align-items:stretch;min-height:104px;padding:4px;border:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:transparent;text-align:left;overflow:hidden}
+.day{touch-action:manipulation;-webkit-user-select:none;user-select:none;display:flex;flex-direction:column;gap:2px;align-items:stretch;min-height:104px;padding:4px;border:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:transparent;text-align:left;overflow:hidden}
 .day:nth-child(7n){border-right:0}.day:nth-last-child(-n+7){border-bottom:0}
 .day>i{font-style:normal;font-size:13px;width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;flex:none}
 .day.out>i{opacity:.4}.day.now>i{background:var(--acc);color:var(--bar);font-weight:700}.day.on{background:var(--acc2)}
@@ -419,16 +419,32 @@ function renderCal(){
   const item=(e,d,late)=>{const nb=e.n&&nbs.find(x=>x.id===e.n),sub=[late?dName(e.to||e.d)+'까지':e.s?e.s+(e.e?'~'+e.e:''):'',!late&&e.to&&!e.w?`${dName(e.d)}~${dName(e.to)}`:'',e.w?'매주 '+[...e.w].sort().map(i=>WD[i]).join('·'):'',e.m||''].filter(Boolean).join(' · ');
     return`<div class="it${e.k==='todo'&&isDone(e,d)?' done':''}" data-id="${esc(e.id)}" style="--c:${eCol(e)}">${e.k==='todo'?`<button class="ck" role="checkbox" aria-checked="${isDone(e,d)}" aria-label="${esc(e.t)} 끝냄"><i><svg class="ic" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></i></button>`:'<i class="bar"></i>'}<button class="tx"><div class="tt">${esc(e.t)}</div>${sub?`<span>${esc(sub)}</span>`:''}</button>${nb?`<button class="go" aria-label="${esc(nb.title)} 노트 열기">노트 열기</button>`:''}</div>`};
   const a=onDay(day),late=day===today?liveEv().filter(e=>e.k==='todo'&&!e.w&&!e.done&&(e.to||e.d)<today).sort((x,y)=>x.d.localeCompare(y.d)):[],q=$('#qa'),qv=q?q.value:'',qf=q&&document.activeElement===q;
-  $('#dayP').innerHTML=`<div class="dh"><b>${dName(day)} ${WD[dOf(day).getDay()]}요일</b></div>${a.length?a.map(e=>item(e,day)).join(''):'<p class="none">일정이 없어요.</p>'}${late.length?`<div class="sh">밀린 할 일</div>${late.map(e=>item(e,day,1)).join('')}`:''}<form class="qa"><input id="qa" maxlength="80" placeholder="할 일 바로 추가" aria-label="할 일 바로 추가" autocomplete="off"><button class="btn">추가</button></form>`;
+  $('#dayP').innerHTML=`<div class="dh"><b>${dName(day)} ${WD[dOf(day).getDay()]}요일</b><button class="btn" data-pl="month" aria-label="월간 플래너 열기">월간</button><button class="btn" data-pl="week" aria-label="주간 플래너 열기">주간</button></div>${a.length?a.map(e=>item(e,day)).join(''):'<p class="none">일정이 없어요.</p>'}${late.length?`<div class="sh">밀린 할 일</div>${late.map(e=>item(e,day,1)).join('')}`:''}<form class="qa"><input id="qa" maxlength="80" placeholder="할 일 바로 추가" aria-label="할 일 바로 추가" autocomplete="off"><button class="btn">추가</button></form>`;
   $('#qa').value=qv;if(qf)$('#qa').focus();
-  $('#calT').textContent=gd.on?'노트와 함께 구글 드라이브에 저장돼요.':'이 기기에만 저장돼요. 노트 화면에서 백업하거나 드라이브에 연결해 두세요.';
+  $('#calT').textContent='날짜를 두 번 누르면 플래너가 열려요. '+(gd.on?'노트와 함께 구글 드라이브에 저장돼요.':'이 기기에만 저장돼요. 노트 화면에서 백업하거나 드라이브에 연결해 두세요.');
 }
 function showTab(t){ls.set('tab',t);if(t==='notes'&&calDirty)renderLib();$('#vNotes').hidden=t!=='notes';$('#vCal').hidden=t!=='cal';document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('on',b.dataset.tab===t);b.setAttribute('aria-pressed',b.dataset.tab===t)});renderCal()}
 $('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)showTab(b.dataset.tab)};
+/* 날짜에서 플래너로: 그 날이 든 쪽을 찾고(여러 권이면 최근에 쓴 것), 없으면 쓰던 플래너에 쪽을 넣거나 새로 만들어 연다 */
+const planAt=(k,d)=>{for(const n of [...nbs].sort((a,b)=>b.updated-a.updated)){const p=n.pages.find(p=>p.bg===k&&p.date&&p.date<=d&&d<=planTo(p));if(p)return{n,p}}return null};
+async function goPlan(d,k){
+  const f=k?planAt(k,d):planAt('week',d)||planAt('month',d);if(f)return openNb(f.n.id,f.p.id);   // 둘 다 있으면 칸이 넓은 주간
+  const home=k=>nbs.filter(n=>n.pages.some(p=>p.bg===k&&p.date)).sort((a,b)=>b.updated-a.updated)[0];
+  if(!k){const w=home('week'),m=home('month');k=m&&(!w||m.updated>w.updated)?'month':'week'}   // 최근에 쓴 종류로, 처음이면 주간
+  const pg={id:uid(),bg:k,date:planDate(k,d),w:PW,h:PH,strokes:[]},now=Date.now(),what=k==='week'?weekName(pg.date):`${+d.slice(0,4)}년 ${+d.slice(5,7)}월`;let nb=home(k);
+  if(nb){let i=nb.pages.findIndex(p=>p.bg===k&&p.date>pg.date);if(i<0)i=nb.pages.reduce((m,p,j)=>p.bg===k&&p.date?j+1:m,0);nb.pages.splice(i,0,pg);nb.updated=now;toast(`‘${nb.title}’에 ${what} 쪽을 넣었어요.`)}
+  else{nb={id:uid(),title:(k==='week'?'주간':'월간')+' 플래너',created:now,updated:now,pages:[pg]};nbs.push(nb);toast(`${nb.title}를 새로 만들었어요.`)}
+  openNb(nb.id,pg.id);syLater();await dbPut(nb);
+}
+/* 두 번 누르기: 첫 번에 달력이 다시 그려지고 달이 바뀔 수도 있어, 누른 자리와 처음 날짜로 판단한다 */
+let tap2=null;
+$('#vCal').addEventListener('click',e=>{const t=tap2;tap2=null;
+  if(t&&e.timeStamp-t.t<450&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<30&&e.detail){e.stopPropagation();e.preventDefault();return goPlan(t.d)}
+  const d=e.target.closest('#month [data-d]');if(d&&e.detail)tap2={d:d.dataset.d,t:e.timeStamp,x:e.clientX,y:e.clientY}},true);
 $('#month').onclick=e=>{const m=e.target.closest('[data-m]'),d=e.target.closest('[data-d]');
   if(m){const k=+m.dataset.m;if(k){const[y,q]=mon.split('-');mon=ymd(new Date(+y,q-1+k,1)).slice(0,7)}else{day=ymd(new Date());mon=day.slice(0,7)}}
   else if(d){day=d.dataset.d;mon=day.slice(0,7)}else return;renderCal()};
-$('#dayP').onclick=e=>{const it=e.target.closest('.it');if(!it)return;const v=cal.get(it.dataset.id);if(!v||v.del)return;
+$('#dayP').onclick=e=>{const pl=e.target.closest('[data-pl]');if(pl)return goPlan(day,pl.dataset.pl);const it=e.target.closest('.it');if(!it)return;const v=cal.get(it.dataset.id);if(!v||v.del)return;
   if(e.target.closest('.go'))return openNb(v.n);
   if(e.target.closest('.ck')){if(v.w){const a=v.dn||[];setEv({...v,dn:a.includes(day)?a.filter(x=>x!==day):[...a,day]})}else setEv({...v,done:!v.done});return}
   editEv(v)};
@@ -526,12 +542,12 @@ function buildPages(){
   }
   layout();for(const v of views.values())io.observe(v.el);
 }
-function openNb(id){
+function openNb(id,pid){
   cur=nbs.find(n=>n.id===id);if(!cur)return;
   undo=[];redo=[];zoom=1;act=null;ptrs.clear();
   $('#title').value=cur.title;$('#lib').hidden=true;$('#ed').hidden=false;renderTools();
   buildPages();sc.scrollTop=0;sc.scrollLeft=0;
-  const td=ymd(new Date()),tp=isPlan(cur.pages[0])&&cur.pages.find(p=>isPlan(p)&&p.date<=td&&td<=planTo(p));if(tp&&tp!==cur.pages[0])views.get(tp.id).el.scrollIntoView({block:'start'});   // 플래너는 오늘이 있는 쪽부터
+  const td=ymd(new Date()),tp=pid?cur.pages.find(p=>p.id===pid):isPlan(cur.pages[0])&&cur.pages.find(p=>isPlan(p)&&p.date<=td&&td<=planTo(p));if(tp&&tp!==cur.pages[0])views.get(tp.id).el.scrollIntoView({block:'start'});   // 플래너는 오늘이 있는 쪽부터
   updInfo();updBtns();
   if(!ls.get('tipShape',0)){ls.set('tipShape',1);toast('직선이나 도형을 그리고 펜을 떼지 말고 잠깐 멈추면 반듯하게 바뀌어요.')}
 }
