@@ -578,12 +578,20 @@ const HOLD=550,TAU=Math.PI*2;
 function lineTo2(A,B){let dx=B[0]-A[0],dy=B[1]-A[1];const l=Math.hypot(dx,dy),q=Math.PI/2,a=Math.atan2(dy,dx),n=Math.round(a/q)*q;
   if(Math.abs(a-n)<.06){dx=l*Math.cos(n);dy=l*Math.sin(n)}return[A,[A[0]+dx,A[1]+dy]]}
 function shapeOf(p){
-  const Q=[];for(let i=0;i<p.length;i+=3)Q.push([p[i],p[i+1]]);
+  let Q=[];for(let i=0;i<p.length;i+=3)Q.push([p[i],p[i+1]]);
   const xs=Q.map(q=>q[0]),ys=Q.map(q=>q[1]),diag=Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
-  if(Q.length<3||diag<40)return null;   // 작은 글씨는 건드리지 않는다
+  if(Q.length<3||diag<24)return null;
   const di=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),sd=(q,a,b)=>segD(q[0],q[1],a[0],a[1],b[0],b[1]);
-  const A=Q[0],B=Q[Q.length-1],D=di(A,B);let L=0;for(let i=1;i<Q.length;i++)L+=di(Q[i-1],Q[i]);
-  if(D>L*.85&&Math.max(...Q.map(q=>sd(q,A,B)))<Math.max(5,D*.07))return{k:'line',P:lineTo2(A,B)};
+  const A=Q[0],B=Q[Q.length-1],D=di(A,B),len=q=>{let l=0;for(let i=1;i<q.length;i++)l+=di(q[i-1],q[i]);return l};
+  // 멈춘 동안의 펜 떨림이 길이에 쌓이지 않도록 일정 간격보다 가까운 점은 뺀다
+  const thin=g=>{const o=[A];for(const q of Q)if(di(q,o[o.length-1])>=g)o.push(q);return o};
+  // 직선: 두 끝이 아니라 전체에 가장 잘 맞는 선과 비교한다(시작·끝이 살짝 꺾이거나 조금 휘어도 된다)
+  const T=thin(Math.max(3,diag*.05)),mx=T.reduce((s,q)=>s+q[0],0)/T.length,my=T.reduce((s,q)=>s+q[1],0)/T.length;
+  let uu=0,vv=0,uv=0;for(const[x,y]of T){uu+=(x-mx)**2;vv+=(y-my)**2;uv+=(x-mx)*(y-my)}
+  const th0=Math.atan2(2*uv,uu-vv)/2,off=Math.max(...T.map(q=>Math.abs((q[1]-my)*Math.cos(th0)-(q[0]-mx)*Math.sin(th0))));
+  if(D>len(T)*.85&&off<Math.max(5,D*.07))return{k:'line',P:lineTo2(A,B)};
+  if(diag<40)return null;   // 작은 글씨는 건드리지 않는다
+  Q=thin(2);const L=len(Q);
   if(D>L*.2)return null;
   // 닫힌 도형: 같은 간격의 점 96개로 바꾼다
   const C=[...Q,A],N=96,step=(L+D)/N,R=[];let k=1,at=0;
