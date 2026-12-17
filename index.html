@@ -129,12 +129,13 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 #cols,#sizes,#dsh{display:flex;flex:none}
 .sw.more i{background:conic-gradient(#e03131,#f08c00,#ffe066,#2b8a3e,#22b8cf,#2f5bea,#7048e8,#e64980,#e03131)}
 #dsh .btn{min-height:40px;padding:0 10px;color:var(--ink)}#dsh svg{display:block;width:44px}
-#bRec.rec{width:auto;padding:0 10px;gap:4px;background:#e03131;color:#fff;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}#bRec.rec .ic{width:18px;height:18px}#hint{font-size:14px;color:var(--mute);white-space:nowrap}
-/* 굵기: 펜이 흰 종이에 실제 굵기로 선을 긋는 모양. 고른 펜만 종이에 닿는다 */
-#sizes{height:100%;background:linear-gradient(#fff,#fff) 0 100%/100% 18px no-repeat;color:var(--mute)}
-.nib{width:40px;height:61px;padding:0;border:0;background:transparent;display:block;flex:none}
-.nib svg{display:block;width:40px;height:61px}.nib g{transform:translateY(-11px)}
-.nib.on{background:linear-gradient(var(--acc2),var(--acc2)) 0 0/100% 43px no-repeat;color:var(--acc);box-shadow:inset 0 -3px var(--acc)}.nib.on g{transform:none}
+#bRec.rec{width:auto;display:flex;padding:0 12px 0 10px;gap:7px;border-radius:22px;background:#fff0f0;color:#d6336c;box-shadow:inset 0 0 0 1.5px #ffc9c9;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}#bRec.rec .ic{display:none}#bRec.rec::before{content:'';width:10px;height:10px;border-radius:50%;background:#e03131;animation:recDot 1.2s ease-in-out infinite}@keyframes recDot{50%{opacity:.25;transform:scale(.8)}}#hint{font-size:14px;color:var(--mute);white-space:nowrap}
+/* 굵기: 회색 둥근 띠 안의 점들. 고른 것은 흰 동그라미가 떠 있다 */
+#sizes{align-items:center;gap:2px;padding:3px;border-radius:24px;background:#eef0f4;height:auto}
+.nib{width:40px;height:40px;padding:4px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;flex:none;transition:background .12s,box-shadow .12s}
+.nib svg{display:block;width:32px;height:32px}
+.nib.on{background:#fff;box-shadow:0 1px 3px rgba(20,30,60,.18),0 0 0 2px var(--acc)}
+@media(hover:hover){.nib:not(.on):hover{background:rgba(255,255,255,.6)}}
 #bBack{display:flex;align-items:center;width:auto;padding:0 8px 0 4px;font-weight:600;color:var(--acc);white-space:nowrap}
 #title{flex:1 1 140px;min-width:110px;font-size:17px;font-weight:700;border:0;background:transparent;padding:8px;border-radius:10px;-webkit-user-select:text;user-select:text}
 #title:hover{background:var(--bg)}
@@ -181,7 +182,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <button id="bAdd" class="ib" aria-label="페이지 추가"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6"/></svg></button>
     <button id="bDelPg" class="ib" aria-label="이 페이지 삭제"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
     <button id="bPhoto" class="ib" aria-label="사진 넣기" title="사진 넣기"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18v13H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9.5" r="1.5"/></svg></button>
-    <button id="bRec" class="ib" aria-label="녹음" title="녹음"><svg class="ic" viewBox="0 0 24 24"><path d="M9 4h6v9a3 3 0 01-6 0zM5 11a7 7 0 0014 0M12 18v3"/></svg><span id="recT"></span></button>
+    <button id="bRec" class="ib" aria-label="녹음" title="녹음"><svg class="ic" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M8.5 7.5h2.2M8.5 10.5h2.2M13.3 7.5h2.2M13.3 10.5h2.2" stroke-width="1.4"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3.3M8.7 21.3h6.6"/></svg><span id="recT"></span></button>
     <button id="bSplit" class="ib" aria-label="두 노트 나란히 보기" aria-pressed="false" title="나란히 보기"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14"/></svg></button>
     <button id="bCast" class="ib" aria-label="교실 화면에 보여 주기" aria-pressed="false" title="교실 화면에 보여 주기" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg></button>
     <button id="bExport" class="btn pri">PDF 저장</button>
@@ -340,19 +341,29 @@ function bgPat(ctx,pg){
     ctx.font='italic 20px Georgia,"Times New Roman",serif';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillText('x',pg.w-e-12,Y+24);ctx.fillText('y',X+11,e+13);ctx.font='18px Georgia,"Times New Roman",serif';ctx.fillText('O',X-19,Y+19);
   }
 }
-/* 필압 → 굵기. v:2(만년필)는 더 가늘게부터 더 굵게까지, 덜 뭉개서 민감하게 */
-const wid=(st,p)=>st.w*(st.v?.2+p*1.6:.45+p*1.1);
+/* 필압 → 굵기. v:2는 2026-12-18 하루 쓴 만년필 곡선(지금은 볼펜이 필압 .5로 씀), v:3이 지금 만년필 */
+const wid=(st,p)=>st.w*(st.v===3?.15+2.25*Math.pow(p,.65):st.v?.2+p*1.6:.45+p*1.1);   // v:3 만년필: 가볍게 눌러도 반응하고 세게 누르면 2.4배까지
 /* 획을 매끄럽게 다듬은 점 {x, y, w: 굵기, flat: 굵기가 일정}. 저장한 점은 그대로 두고 그릴 때만 쓴다.
    펜 좌표의 잔떨림은 화면의 1~1.6px 안에서만 펴고(글씨 모양 유지. st.z: 쓸 때의 확대 배율, 작은 글씨는 더 적게), 굵기는 필압을 넓게 평균 낸다. */
 function inkPts(st){
-  const p=st.p,n=p.length/3;let x=new Float32Array(n),y=new Float32Array(n),w=new Float32Array(n),flat=true,dup=false;
-  for(let i=0;i<n;i++){x[i]=p[i*3];y[i]=p[i*3+1];w[i]=p[i*3+2];if(w[i]!==w[0])flat=false;if(i&&x[i]===x[i-1]&&y[i]===y[i-1])dup=true}
+  let p=st.p,n=p.length/3,flat=true,dup=false;
+  for(let i=1;i<n;i++){if(p[i*3+2]!==p[2])flat=false;if(p[i*3]===p[i*3-3]&&p[i*3+1]===p[i*3-2])dup=true}
+  const shape=dup&&flat;   // 굵기가 일정하고 같은 점이 겹치면 보정한 도형의 꼭짓점이라 다듬지 않는다
+  /* v:2 이상(새 볼펜·만년필): 펜을 천천히 움직일 때 촘촘히 들어오는 떨림을 거르려고 일정 간격(화면 기준)보다 가까운 점은 뺀다. 끝점은 남긴다.
+     점선은 이 길이를 따라 간격을 재므로 더 넓게 거른다 */
+  if(st.v&&!shape&&n>2){const g=(st.d?2.4:1.3)/(st.z||1),o=[p[0],p[1],p[2]],L=p.length;
+    for(let i=3;i<L;i+=3){const m=o.length;if(Math.hypot(p[i]-o[m-3],p[i+1]-o[m-2])>=g)o.push(p[i],p[i+1],p[i+2])}
+    const m=o.length;if(o[m-3]!==p[L-3]||o[m-2]!==p[L-2]){if(m>3&&Math.hypot(p[L-3]-o[m-3],p[L-2]-o[m-2])<g/2)o.length=m-3;o.push(p[L-3],p[L-2],p[L-1])}
+    p=o;n=p.length/3}
+  let x=new Float32Array(n),y=new Float32Array(n),w=new Float32Array(n);
+  for(let i=0;i<n;i++){x[i]=p[i*3];y[i]=p[i*3+1];w[i]=p[i*3+2]}
   const pass=a=>{const b=a.slice();for(let i=1;i<n-1;i++)b[i]=(a[i-1]+2*a[i]+a[i+1])/4;return b};
-  if(!flat){w[0]=n>2?w[1]:w[0];for(let k=0;k<(st.v?4:10);k++)w=pass(w)}
-  if(!(dup&&flat)&&n>3){   // 굵기가 일정하고 같은 점이 겹치면 보정한 도형의 꼭짓점이라 다듬지 않는다
+  if(!flat){w[0]=n>2?w[1]:w[0];for(let k=0;k<(st.v===3?3:st.v?4:10);k++)w=pass(w)}
+  if(!shape&&n>3){
     for(let k=0;k<8;k++){x=pass(x);y=pass(y)}
     let a=1e9,b=1e9,c=-1e9,e=-1e9;for(let i=0;i<n;i++){const u=p[i*3],v=p[i*3+1];if(u<a)a=u;if(u>c)c=u;if(v<b)b=v;if(v>e)e=v}
-    const lim=Math.min(1,1.6/(st.z||1),Math.max(.15,Math.hypot(c-a,e-b)*.035));
+    // 펴는 정도: 예전 획은 화면의 1~1.6px, 새 획은 2.4px까지(작은 글씨는 크기에 맞춰 덜), 점선은 제한 없이
+    const sz=Math.hypot(c-a,e-b),lim=st.v?(st.d?1e9:Math.min(1.6,2.4/(st.z||1),Math.max(.2,sz*.045))):Math.min(1,1.6/(st.z||1),Math.max(.15,sz*.035));
     for(let i=1;i<n-1;i++){const dx=x[i]-p[i*3],dy=y[i]-p[i*3+1],d=Math.hypot(dx,dy);if(d>lim){x[i]=p[i*3]+dx/d*lim;y[i]=p[i*3+1]+dy/d*lim}}
   }
   for(let i=0;i<n;i++)w[i]=wid(st,w[i]);
@@ -744,13 +755,13 @@ let raf=0;for(const p of panes)p.sc.addEventListener('scroll',()=>{if(!raf)raf=r
 
 /* 도구 막대 */
 // 굵기 버튼 그림: 위에서 내려온 펜(형광펜·지우개)과 종이에 그은 선
-function nibSvg(t,w,i,c){
-  const sv=s=>`<svg viewBox="0 0 40 61" aria-hidden="true">${s}</svg>`,O='stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"';
-  if(t==='text'){const s=Math.round(11+i*3.2);return sv(`<text x="20" y="52" text-anchor="middle" font-size="${s}" font-weight="500" fill="${c}" style="paint-order:stroke" stroke="#fff" stroke-width="3">가</text>`)}
-  if(t==='er'){const b=5+i*1.7,r=1.6+i*1.1;return sv(`<g><path d="M${20-b} -2V28H${20+b}V-2" fill="#7f9cf5" ${O}/><path d="M${20-b} 28V39q0 4 4 4H${16+b}q4 0 4-4V28z" fill="#ffc9d3" ${O}/></g><circle cx="20" cy="51" r="${r}" fill="none" stroke="#6b6f78" stroke-width="1.2"/>`)}
-  if(t==='hl'){const b=5+i*.9,n=2+i*1.1,k=w*.4,y=51-k/2;return sv(`<path d="M5 51H35" stroke="${c}" stroke-width="${k}"/><g><path d="M${20-n} ${y-8}V${y}L${20+n} ${y-3}V${y-8}z" fill="${c}" ${O}/><path d="M${20-b} -2V24L${20-n-1} ${y-7}H${21+n}L${20+b} 24V-2" fill="#f4f5f7" ${O}/><path d="M${20-b} 12H${20+b}V20H${20-b}z" fill="${c}"/></g>`)}
-  const b=4+i*.75,n=Math.max(.5,w/2),y=51-w/2;   // b: 펜대 반폭, n: 펜촉 반폭, y: 펜촉이 닿는 높이
-  return sv(`<path d="M7 51H33" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><g><path d="M${20-b} -2V22L${20-n} ${y}H${20+n}L${20+b} 22V-2" fill="#f4f5f7" ${O}/><path d="M${20-n-(b-n)*.42} ${y-(y-22)*.42}L${20-n} ${y}H${20+n}L${20+n+(b-n)*.42} ${y-(y-22)*.42}z" fill="${c}"/><path d="M${20-b} 11H${20+b}V17H${20-b}z" fill="${c}"/></g>`)}
+/* 굵기 버튼: 둥근 칸 안에 지금 색으로 굵기만큼 커지는 점(형광펜은 막대, 지우개는 빈 원, 글자는 '가') */
+function nibSvg(t,w,i,c,n){
+  const k=n>1?i/(n-1):0,sv=s=>`<svg viewBox="0 0 32 32" aria-hidden="true">${s}</svg>`;
+  if(t==='text')return sv(`<text x="16" y="${22+k*3}" text-anchor="middle" font-size="${Math.round(10+k*14)}" font-weight="600" fill="${c}">가</text>`);
+  if(t==='er'){const d=5+k*19;return sv(`<circle cx="16" cy="16" r="${d/2}" fill="#fff" stroke="#8a8f99" stroke-width="1.4"/>`)}
+  if(t==='hl'){const h=3+k*13;return sv(`<rect x="5" y="${16-h/2}" width="22" height="${h}" rx="${Math.min(3,h/2)}" fill="${c}" opacity=".7"/>`)}
+  const d=4.5+k*17;return sv(`<circle cx="16" cy="16" r="${d/2}" fill="${c}"/>`)}
 function renderTools(){
   document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('on',b.dataset.tool===tool);b.setAttribute('aria-pressed',b.dataset.tool===tool)});
   const cols=COL[tool]||[],c=cfg[tool]||{};
@@ -758,7 +769,7 @@ function renderTools(){
   $('#cols').innerHTML=cs.map(x=>`<button class="sw${c.c===x?' on':''}" data-col="${x}" style="--c:${x}" aria-label="색 ${x}"><i></i></button>`).join('')+(cols.length?'<button class="sw more" data-more aria-label="모든 색과 스포이드" title="모든 색"><i></i></button>':'');
   $('#dsh').innerHTML=tool==='pen'||tool==='bp'?`<button class="btn" data-dash aria-label="선 종류: ${DNAME[c.d||0]}" title="선 종류"><svg viewBox="0 0 44 20" aria-hidden="true"><path d="M4 10H40" stroke="currentColor" stroke-width="3" stroke-linecap="round" ${c.d?`stroke-dasharray="${DASH[c.d].map(x=>x?x*2.5:.01).join(' ')}"`:''}/></svg></button>`:'';
   const sz=SIZ[tool]||[];
-  $('#sizes').innerHTML=sz.map((w,i)=>`<button class="nib${c.w===w?' on':''}" data-sz="${w}" aria-label="${tool==='text'?'글자 크기':'굵기'} ${w}" aria-pressed="${c.w===w}">${nibSvg(tool,w,i,c.c)}</button>`).join('');
+  $('#sizes').innerHTML=sz.map((w,i)=>`<button class="nib${c.w===w?' on':''}" data-sz="${w}" aria-label="${tool==='text'?'글자 크기':'굵기'} ${w}" aria-pressed="${c.w===w}">${nibSvg(tool,w,i,c.c,sz.length)}</button>`).join('');
   $('#cols').hidden=!cols.length;$('#sizes').hidden=!sz.length;
   $('#hint').textContent=pick?'색을 가져올 곳을 누르세요':{sel:'필기를 동그랗게 감싸서 고르세요',crop:'자를 문제를 끌어서 감싸세요',hand:'끌어서 화면을 옮기세요'}[tool]||'';
   const y=$('.tray'),n=y.querySelector('.nib.on');   // 좁은 화면: 고른 굵기가 가려져 있으면 보이게
@@ -1049,6 +1060,7 @@ function scribble(st,pg){
   const Q=[];let x1=1e9,y1=1e9,x2=-1e9,y2=-1e9,len=0;
   for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1];Q.push([x,y]);x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y);if(i)len+=Math.hypot(x-p[i-3],y-p[i-2])}
   if(Math.max(x2-x1,y2-y1)<16/(st.z||1))return null;
+  if(Math.min(x2-x1,y2-y1)<10/(st.z||1))return null;   // 납작한 것은 천천히 떨며 그은 선이지 골뱅이가 아니다
   const same=len>1.8*Math.PI*((x2-x1)+(y2-y1))/2;   // 같은 자리를 맴돌았는지
   Q.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const half=L=>{const h=[];for(const q of L){while(h.length>1){const a=h[h.length-2],b=h[h.length-1];if((b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0])>0)break;h.pop()}h.push(q)}h.pop();return h};
   const H=[...half(Q),...half([...Q].reverse())].flat();   // 골뱅이를 둘러싼 볼록한 테두리
@@ -1123,8 +1135,8 @@ function down(e,pn){
     act={mode:'crop',v,id:e.pointerId,pt:e.pointerType,x0:x,y0:y,x1:x,y1:y,sel};cropBox();return}
   const[x,y]=pos(e,v);
   if(tool==='er'){act={mode:'erase',v,id:e.pointerId,pt:e.pointerType,items:[]};eraseAt(x,y)}
-  // 볼펜은 굵기가 일정하고(필압 .5), 만년필은 필압을 쓴다(v:2)
-  else{ovOn(v);const c=cfg[tool],bp=tool==='bp';act={mode:'draw',v,bp,z:v.el.clientWidth/v.pg.w,id:e.pointerId,pt:e.pointerType,st:{t:bp?'pen':tool,c:c.c,w:c.w,p:[r1(x),r1(y),bp?.5:prs(e)]}};if(tool==='pen')act.st.v=2;if(c.d&&act.st.t==='pen')act.st.d=c.d;if(act.z>1.05)act.st.z=r1(act.z);holdOn(e);live()}
+  // 볼펜은 굵기가 일정하고(필압 .5), 만년필은 필압을 쓴다. v:2·3은 inkPts에서 떨림을 더 거른다
+  else{ovOn(v);const c=cfg[tool],bp=tool==='bp';act={mode:'draw',v,bp,z:v.el.clientWidth/v.pg.w,id:e.pointerId,pt:e.pointerType,st:{t:bp?'pen':tool,c:c.c,w:c.w,p:[r1(x),r1(y),bp?.5:prs(e)]}};act.st.v=bp?2:3;if(c.d&&act.st.t==='pen')act.st.d=c.d;if(act.z>1.05)act.st.z=r1(act.z);holdOn(e);live()}
 }
 
 addEventListener('pointermove',e=>{
