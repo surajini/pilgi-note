@@ -972,8 +972,14 @@ function tidySel(target){
   // 방향을 그었으면: 그 방향이 수평이 되게 돌려 놓고 다듬은 뒤 다시 돌린다
   const all=ss.map(st=>({st})),B=box(all),RX=(B.x1+B.x2)/2,RY=(B.y1+B.y2)/2,rot=a=>{const c=Math.cos(a),sn=Math.sin(a);move(all,(x,y)=>[RX+(x-RX)*c-(y-RY)*sn,RY+(x-RX)*sn+(y-RY)*c])};
   if(target!==undefined)rot(-target);
-  const items=ss.map(st=>({st,b:bb(st.p)}));
-  for(const line of join(items,'y1','y2',2)){
+  // 줄을 나누기 전에 전체 기울기를 바로잡는다. 기운 채로 나누면 낮은 쪽 글자의 받침이 다른 줄로 떨어져 글자가 깨진다.
+  // 여러 각도로 돌려 보며 획 가운데의 높이가 가장 몰리는(가로 띠에 많이 겹치는) 각도를 고른다
+  {const C=ss.map(st=>{const b=bb(st.p);return[(b.x1+b.x2)/2,(b.y1+b.y2)/2,b.y2-b.y1]}),hs=C.map(c=>Math.max(c[2],4)).sort((a,b)=>a-b),bin=hs[hs.length>>1]/2;
+    let best=0,top=-1;for(let a=-.45;a<=.4501;a+=.015){const m=new Map();for(const[x,y]of C){const k=Math.floor((-(x-RX)*Math.sin(a)+(y-RY)*Math.cos(a))/bin);m.set(k,(m.get(k)||0)+1)}
+      let sc=0;for(const v of m.values())sc+=v*v;sc-=Math.abs(a)*.5;if(sc>top){top=sc;best=a}}
+    if(Math.abs(best)>.01){rot(-best);any=true}}
+  const items=ss.map(st=>({st,b:bb(st.p)})),SH=items.map(o=>o.b.y2-o.b.y1).sort((a,b)=>a-b)[items.length>>1]||10;
+  for(const line of join(items,'y1','y2',-.3*SH)){
     const sh=line.map(o=>o.b.y2-o.b.y1).sort((a,b)=>a-b)[line.length>>1];   // 한 글자의 자모(ㄱ과 ㅏ)는 조금 떨어져 있어도 한 덩어리로
     let gl=join(line.map(o=>({st:o.st,b:o.b})),'x1','x2',-.2*sh);
     if(gl.length<2)continue;
