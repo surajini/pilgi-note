@@ -110,7 +110,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <div class="acts">
       <button id="bInst" class="btn" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7 3h10v18H7zM12 7v7M9 11.5l3 3 3-3"/></svg>앱 설치</button>
       <button id="bSync" class="btn" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5a4.3 4.3 0 01-.5 8.5M12 20v-8M9 14.5l3-3 3 3"/></svg><span id="syT"></span></button>
-      <button id="bCastL" class="btn" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg><span id="castT">교실 화면</span></button>
+      <button id="bCastL" class="btn" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg><span id="castT">화면 연결</span></button>
       <button id="bBackup" class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M4 4h16v5H4zM5 9v11h14V9M12 11v6M9.5 14.5L12 17l2.5-2.5"/></svg>백업</button>
       <label class="btn" tabindex="0"><svg class="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 14l3 3 3-3M12 10v7"/></svg>PDF 불러오기<input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
       <button id="bNew" class="btn pri"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 노트</button>
@@ -196,7 +196,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
     <button id="bPhoto" class="ib" aria-label="사진 넣기" title="사진 넣기"><svg class="ic" viewBox="0 0 24 24"><path d="M3 6h18v13H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9.5" r="1.5"/></svg></button>
     <button id="bRec" class="ib" aria-label="녹음" title="녹음"><svg class="ic" viewBox="0 0 24 24"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5"/><path d="M8.5 7.5h2.2M8.5 10.5h2.2M13.3 7.5h2.2M13.3 10.5h2.2" stroke-width="1.4"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v3.3M8.7 21.3h6.6"/></svg><span id="recT"></span></button>
     <button id="bSplit" class="ib" aria-label="두 노트 나란히 보기" aria-pressed="false" title="나란히 보기"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14"/></svg></button>
-    <button id="bCast" class="ib" aria-label="교실 화면에 보여 주기" aria-pressed="false" title="교실 화면에 보여 주기" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg></button>
+    <button id="bCast" class="ib" aria-label="화면 연결" aria-pressed="false" title="화면 연결" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg></button>
     <button id="bPen" class="tog" aria-pressed="false"><b></b>펜 전용</button>
     <button id="bExport" class="btn pri">PDF 저장</button>
   </div>
@@ -233,7 +233,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 #show:not(.bar){cursor:none}
 </style>
 <section id="show" hidden><div id="shS"></div>
-  <div id="shW"><p id="shM" role="status">준비하는 중…</p><div id="shC">··· ···</div><p id="shH">아이패드에서 숨노트를 열고 ‘교실 화면’ 버튼 <svg class="ic" style="width:1.3em;height:1.3em;vertical-align:-.3em" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg>을 누른 다음 이 숫자를 적으세요.</p></div>
+  <div id="shW"><p id="shM" role="status">준비하는 중…</p><div id="shC">··· ···</div><p id="shH">아이패드에서 숨노트를 열고 ‘화면 연결’ 버튼 <svg class="ic" style="width:1.3em;height:1.3em;vertical-align:-.3em" viewBox="0 0 24 24"><path d="M3 8V5h18v13h-6M3 18h.01M3 14.5a3.5 3.5 0 013.5 3.5M3 11a7 7 0 017 7"/></svg>을 누른 다음 이 숫자를 적으세요.</p></div>
   <div id="shB" hidden></div>
   <div class="shb"><button id="shF" class="btn">전체 화면</button><button id="shN" class="btn">새 숫자</button><button id="shX" class="btn">닫기</button></div>
 </section>
@@ -796,7 +796,7 @@ $('#bBack').onclick=()=>{recStop();closeAll();$('#ed').hidden=true;$('#lib').hid
 /* 새 버전 적용: 홈 화면 앱(특히 아이패드)은 다시 열어도 페이지를 새로 읽지 않아 고친 내용이 오래 안 보였다.
    열 때와 다시 볼 때 서버의 APPV를 확인하고(sw.js는 ?chk 요청을 늘 서버에서 받아 캐시도 바꾼다),
    다르면 노트 목록 화면에서 동기화가 끝난 뒤 새로 읽는다. 노트를 쓰는 중에는 목록으로 나갈 때 바꾼다. APPV는 배포할 때마다 바꾼다 */
-const APPV='2026-12-18l';let updReady=false,updAt=0;
+const APPV='2026-12-18m';let updReady=false,updAt=0;
 async function updCheck(){
   if(SHOW||!location.protocol.startsWith('http')||Date.now()-updAt<60000)return;updAt=Date.now();
   try{const t=await(await fetch('./?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV){updReady=true;updTry()}}catch(e){}}
@@ -1757,7 +1757,7 @@ let wl=null;async function awake(on){try{if(!on){await wl?.release();wl=null}els
 
 /* 보내는 쪽 */
 let cast=null; // {code, peer, conn, on, rx: 마지막으로 응답받은 때, ver: 노트가 바뀐 횟수, ids: 획 → 번호, pages: 보낸 쪽, view, lv: 보내는 중인 획}
-function castUI(){const b=$('#bCast');b.classList.toggle('on',!!cast);b.setAttribute('aria-pressed',!!cast);$('#castT').textContent=!cast?'교실 화면':cast.on?'보내는 중':'연결 중…'}
+function castUI(){const b=$('#bCast');b.classList.toggle('on',!!cast);b.setAttribute('aria-pressed',!!cast);$('#castT').textContent=!cast?'화면 연결':cast.on?'보내는 중':'연결 중…'}
 function castOpen(c){
   try{c.peer?.destroy()}catch(e){}c.on=false;
   return new Promise((res,rej)=>{
@@ -1819,7 +1819,7 @@ function castTick(){
 }
 async function castAsk(){
   if(cast){if(await ask(`<h2>${cast.on?'화면을 보내는 중이에요':'다시 연결하는 중이에요'}</h2><p>큰 화면에는 열어 둔 노트의 종이만 보여요. 노트 목록과 일정은 보이지 않아요.</p><div class="row"><button class="btn" data-v="">계속 보내기</button><button class="btn pri" data-v="1">그만 보내기</button></div>`))castStop();return}
-  const k=await ask(`<h2>교실 화면에 보여 주기</h2><p>프로젝터에 연결된 PC에서 아래 주소를 열고, 그 화면에 나오는 숫자 6자리를 적으세요.<br><b style="color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text">${esc(location.host+new URL('./',location).pathname)}?show</b></p><label>숫자 6자리<input inputmode="numeric" autocomplete="off" maxlength="7" value="${esc(ls.get('castCode',''))}"></label><div class="row" style="margin-top:20px">${cur?'':'<button class="btn" data-v="show" style="margin-right:auto">이 기기를 큰 화면으로</button>'}<button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">연결</button></div>`);
+  const k=await ask(`<h2>화면 연결</h2><p>프로젝터에 연결된 PC에서 아래 주소를 열고, 그 화면에 나오는 숫자 6자리를 적으세요.<br><b style="color:var(--ink);overflow-wrap:anywhere;-webkit-user-select:text;user-select:text">${esc(location.host+new URL('./',location).pathname)}?show</b></p><label>숫자 6자리<input inputmode="numeric" autocomplete="off" maxlength="7" value="${esc(ls.get('castCode',''))}"></label><div class="row" style="margin-top:20px">${cur?'':'<button class="btn" data-v="show" style="margin-right:auto">이 기기를 큰 화면으로</button>'}<button class="btn" data-v="">취소</button><button class="btn pri" data-v="1">연결</button></div>`);
   if(k==='show'){location.href='./?show';return}if(!k)return;
   const code=(ask.input||'').replace(/\D/g,'');if(code.length!==6){toast('큰 화면에 보이는 숫자 6자리를 적어 주세요.');return}
   castStart(code)}
