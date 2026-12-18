@@ -231,6 +231,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 <style>
 .pal{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px}.pc{aspect-ratio:1;border:1px solid rgba(0,0,0,.12);border-radius:5px;background:var(--c);padding:0}.pc.on{box-shadow:0 0 0 2px var(--bar),0 0 0 4px var(--acc)}
 .cpk{display:grid;gap:8px;margin-top:14px}.cpk canvas{width:100%;border-radius:8px;touch-action:none;cursor:crosshair}#cSV{aspect-ratio:2}#cH{height:24px}
+.box .cprow{align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:6px;margin-top:12px}.box .cprow input{width:88px;min-width:76px;flex:0 1 88px;margin:0;padding-left:8px;padding-right:6px}.cprow .btn{margin:0;flex:none}.cprow .cpick{margin-left:auto;padding:0 12px}.cprow .cpick .ic{margin:0}
 .cnow{width:40px;height:40px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .dsh{display:grid;gap:6px}.dsh .btn{justify-content:flex-start;gap:16px;color:var(--ink)}.dsh .btn.on{border-color:var(--acc);background:var(--acc2)}
 .recs{display:grid;gap:12px;margin-bottom:8px}.rc div{display:flex;align-items:center;gap:8px}.rc span{color:var(--mute);font-size:14px;flex:1}.rc audio{width:100%;margin-top:4px}
@@ -737,7 +738,7 @@ $('#bBack').onclick=()=>{recStop();closeAll();$('#ed').hidden=true;$('#lib').hid
 /* 새 버전 적용: 홈 화면 앱(특히 아이패드)은 다시 열어도 페이지를 새로 읽지 않아 고친 내용이 오래 안 보였다.
    열 때와 다시 볼 때 서버의 APPV를 확인하고(sw.js는 ?chk 요청을 늘 서버에서 받아 캐시도 바꾼다),
    다르면 노트 목록 화면에서 동기화가 끝난 뒤 새로 읽는다. 노트를 쓰는 중에는 목록으로 나갈 때 바꾼다. APPV는 배포할 때마다 바꾼다 */
-const APPV='2026-12-18e';let updReady=false,updAt=0;
+const APPV='2026-12-18f';let updReady=false,updAt=0;
 async function updCheck(){
   if(SHOW||!location.protocol.startsWith('http')||Date.now()-updAt<60000)return;updAt=Date.now();
   try{const t=await(await fetch('./?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV){updReady=true;updTry()}}catch(e){}}
@@ -1303,8 +1304,7 @@ async function colorAsk(){
   const t=tool,c0=cfg[t].c;let[h,s,v]=hex2hsv(c0),now=c0;
   const k=await ask(`<h2 data-nofocus>색 고르기</h2><div class="pal">${PAL.map(c=>`<button class="pc" data-c="${c}" style="--c:${c}" aria-label="색 ${c}"></button>`).join('')}</div>
 <div class="cpk"><canvas id="cSV" width="300" height="150" aria-label="채도와 밝기"></canvas><canvas id="cH" width="300" height="24" aria-label="색상"></canvas></div>
-<div class="row" style="align-items:center;justify-content:flex-start;margin-top:12px"><i id="cNow" class="cnow"></i><input id="cHex" maxlength="7" aria-label="색 코드" style="width:110px;margin:0"><button class="btn" data-v="pick" style="margin-left:auto"><svg class="ic" viewBox="0 0 24 24"><path d="M14 4l6 6M12 6l6 6-9 9H6v-3zM16 3l5 5-2 2-5-5z"/></svg>스포이드</button></div>
-<div class="row"><button class="btn" data-v="">취소</button><button class="btn pri" data-v="ok">확인</button></div>`,b=>{
+<div class="row cprow"><i id="cNow" class="cnow"></i><input id="cHex" maxlength="7" aria-label="색 코드"><button class="btn cpick" data-v="pick" aria-label="스포이드" title="스포이드"><svg class="ic" viewBox="0 0 24 24"><path d="M14 4l6 6M12 6l6 6-9 9H6v-3zM16 3l5 5-2 2-5-5z"/></svg></button><button class="btn" data-v="">취소</button><button class="btn pri" data-v="ok">확인</button></div>`,b=>{
     const sv=b.querySelector('#cSV'),hu=b.querySelector('#cH'),hx=b.querySelector('#cHex'),nw=b.querySelector('#cNow');
     const draw=()=>{let x=sv.getContext('2d');x.fillStyle=hsv2hex(h,1,1);x.fillRect(0,0,300,150);
       let g=x.createLinearGradient(0,0,300,0);g.addColorStop(0,'#fff');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,300,150);
