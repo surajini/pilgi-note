@@ -347,6 +347,8 @@ function bgPat(ctx,pg){
 const wid=(st,p)=>st.w*(st.v===3?.2+2.2*Math.pow(p,.8):st.v?.2+p*1.6:.45+p*1.1);   // v:3 만년필: 가볍게 눌러도 반응하고 세게 누르면 2.4배까지
 /* 획을 매끄럽게 다듬은 점 {x, y, w: 굵기, flat: 굵기가 일정}. 저장한 점은 그대로 두고 그릴 때만 쓴다.
    펜 좌표의 잔떨림은 화면의 1~1.6px 안에서만 펴고(글씨 모양 유지. st.z: 쓸 때의 확대 배율, 작은 글씨는 더 적게), 굵기는 필압을 넓게 평균 낸다. */
+/* inkLive: 쓰는 동안(liveNow)에는 펜 뒤 선이 출렁이지 않게 조금만 펴고, 뗀 뒤 남는 선은 더 펴서 확대해도 매끄럽게 한다 */
+let inkLive=false;
 function inkPts(st){
   let p=st.p,n=p.length/3,flat=true,dup=false;
   for(let i=1;i<n;i++){if(p[i*3+2]!==p[2])flat=false;if(p[i*3]===p[i*3-3]&&p[i*3+1]===p[i*3-2])dup=true}
@@ -362,10 +364,10 @@ function inkPts(st){
   const pass=a=>{const b=a.slice();for(let i=1;i<n-1;i++)b[i]=(a[i-1]+2*a[i]+a[i+1])/4;return b};
   if(!flat){w[0]=n>2?w[1]:w[0];for(let k=0;k<(st.v===3?7:st.v?4:10);k++)w=pass(w)}
   if(!shape&&n>3){
-    for(let k=0;k<8;k++){x=pass(x);y=pass(y)}
+    for(let k=0;k<(st.v&&!inkLive?12:8);k++){x=pass(x);y=pass(y)}
     let a=1e9,b=1e9,c=-1e9,e=-1e9;for(let i=0;i<n;i++){const u=p[i*3],v=p[i*3+1];if(u<a)a=u;if(u>c)c=u;if(v<b)b=v;if(v>e)e=v}
     // 펴는 정도: 예전 획은 화면의 1~1.6px, 새 획은 1.1px(점선 1.6px)까지. 쓰는 동안 펜 뒤의 선이 출렁이지 않게 작게 두고, 떨림은 위의 점 빼기로 거른다
-    const sz=Math.hypot(c-a,e-b),lim=st.v?Math.min(1.2,(st.d?1.6:1.1)/(st.z||1),Math.max(.15,sz*.035)):Math.min(1,1.6/(st.z||1),Math.max(.15,sz*.035));
+    const sz=Math.hypot(c-a,e-b),lim=st.v?(inkLive?Math.min(1.2,(st.d?1.6:1.1)/(st.z||1),Math.max(.15,sz*.035)):Math.min(3,(st.d?3:2.6)/(st.z||1),Math.max(.2,sz*.05))):Math.min(1,1.6/(st.z||1),Math.max(.15,sz*.035));
     for(let i=1;i<n-1;i++){const dx=x[i]-p[i*3],dy=y[i]-p[i*3+1],d=Math.hypot(dx,dy);if(d>lim){x[i]=p[i*3]+dx/d*lim;y[i]=p[i*3+1]+dy/d*lim}}
   }
   for(let i=0;i<n;i++)w[i]=wid(st,w[i]);
@@ -874,7 +876,7 @@ function ovBox(p,step,pad,k){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.lengt
   const x=Math.floor((a-pad)*k-ov.ox)-3,y=Math.floor((b-pad)*k-ov.oy)-3;ob=[x,y,Math.ceil((c+pad)*k-ov.ox)+3-x,Math.ceil((d+pad)*k-ov.oy)+3-y];oc.setTransform(k,0,0,k,-ov.ox,-ov.oy)}
 /* 한 화면에 한 번만 그린다: 펜은 화면이 바뀌는 것보다 자주 신호를 보내므로 밀리지 않게 묶는다 */
 function live(){const a=act;if(a.raf){a.late=true;return}liveNow(a);a.raf=requestAnimationFrame(()=>{a.raf=0;if(a.late&&act===a){a.late=false;live()}})}
-function liveNow(a){const st=a.st,g=!a.shape&&st.t!=='hl'&&!st.d&&a.guess;ovWipe();ov.style.mixBlendMode=st.t==='hl'?'multiply':'';ovBox(g&&g.length?st.p.concat(g):st.p,3,st.w,a.v.k);drawSt(oc,st);
+function liveNow(a){const st=a.st,g=!a.shape&&st.t!=='hl'&&!st.d&&a.guess;ovWipe();ov.style.mixBlendMode=st.t==='hl'?'multiply':'';ovBox(g&&g.length?st.p.concat(g):st.p,3,st.w,a.v.k);inkLive=true;try{drawSt(oc,st)}finally{inkLive=false}
   // 예측 점은 획과 함께 다듬으면 매번 바뀌어 펜 뒤의 선이 흔들리므로, 다듬은 획 끝에 같은 굵기로 잇기만 한다
   if(g&&g.length){const p=st.p,n=p.length;oc.beginPath();oc.moveTo(p[n-3],p[n-2]);for(let i=0;i<g.length;i+=3)oc.lineTo(g[i],g[i+1]);oc.lineWidth=wid(st,p[n-1]);oc.lineCap='round';oc.strokeStyle=st.c;oc.stroke()}}
 /* 브라우저가 알려 주는 ‘곧 갈 자리’를 조금만 앞질러 그려 펜 끝과의 틈을 줄인다. 저장하지는 않는다 */
