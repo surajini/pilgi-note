@@ -347,7 +347,7 @@ function bgPat(ctx,pg){
 const wid=(st,p)=>st.w*(st.v===3?.2+2.2*Math.pow(p,.8):st.v?.2+p*1.6:.45+p*1.1);   // v:3 만년필: 가볍게 눌러도 반응하고 세게 누르면 2.4배까지
 /* 획을 매끄럽게 다듬은 점 {x, y, w: 굵기, flat: 굵기가 일정}. 저장한 점은 그대로 두고 그릴 때만 쓴다.
    펜 좌표의 잔떨림은 화면의 1~1.6px 안에서만 펴고(글씨 모양 유지. st.z: 쓸 때의 확대 배율, 작은 글씨는 더 적게), 굵기는 필압을 넓게 평균 낸다. */
-/* inkLive: 쓰는 동안(liveNow)에는 펜 뒤 선이 출렁이지 않게 조금만 펴고, 뗀 뒤 남는 선은 더 펴서 확대해도 매끄럽게 한다 */
+/* inkLive: 쓰는 동안(liveNow)인지. 새 획은 쓰는 동안과 뗀 뒤를 똑같이 다듬어 뗄 때 모양이 바뀌지 않는다 */
 let inkLive=false;
 function inkPts(st){
   let p=st.p,n=p.length/3,flat=true,dup=false;
@@ -365,13 +365,16 @@ function inkPts(st){
     p=o;n=p.length/3}
   let x=new Float32Array(n),y=new Float32Array(n),w=new Float32Array(n);
   for(let i=0;i<n;i++){x[i]=p[i*3];y[i]=p[i*3+1];w[i]=p[i*3+2]}
-  const pass=a=>{const b=a.slice();for(let i=1;i<n-1;i++)b[i]=(a[i-1]+2*a[i]+a[i+1])/4;return b};
+  const pass=(a,f=.5)=>{const b=a.slice();for(let i=1;i<n-1;i++)b[i]=a[i]+f*((a[i-1]+a[i+1])/2-a[i]);return b};   // f=.5는 [1,2,1]/4
   if(!flat){w[0]=n>2?w[1]:w[0];for(let k=0;k<(st.v===3?7:st.v?4:10);k++)w=pass(w)}
   if(!shape&&n>3){
-    for(let k=0;k<(st.v&&!inkLive?12:8);k++){x=pass(x);y=pass(y)}
+    /* 새 획은 타우빈 다듬기(펴기 .5와 되돌리기 -.53을 번갈아): 떨림은 없애고 곡선은 줄어들지 않는다.
+       그냥 여러 번 펴면 둥근 곳이 안쪽으로 당겨져 펜을 뗄 때 글자가 작아 보였다(2026-12-18 아이패드). 쓰는 동안과 뗀 뒤를 같게 해 뗄 때 모양이 바뀌지 않는다 */
+    if(st.v)for(let k=0;k<8;k++){x=pass(pass(x),-.53);y=pass(pass(y),-.53)}
+    else for(let k=0;k<8;k++){x=pass(x);y=pass(y)}
     let a=1e9,b=1e9,c=-1e9,e=-1e9;for(let i=0;i<n;i++){const u=p[i*3],v=p[i*3+1];if(u<a)a=u;if(u>c)c=u;if(v<b)b=v;if(v>e)e=v}
     // 펴는 정도: 예전 획은 화면의 1~1.6px, 새 획은 1.1px(점선 1.6px)까지. 쓰는 동안 펜 뒤의 선이 출렁이지 않게 작게 두고, 떨림은 위의 점 빼기로 거른다
-    const sz=Math.hypot(c-a,e-b),lim=st.v?(inkLive?Math.min(1.2,(st.d?1.6:1.1)/(st.z||1),Math.max(.15,sz*.035)):Math.min(3,(st.d?3:2.6)/(st.z||1),Math.max(.2,sz*.05))):Math.min(1,1.6/(st.z||1),Math.max(.15,sz*.035));
+    const sz=Math.hypot(c-a,e-b),lim=st.v?Math.min(1.6,(st.d?1.8:1.4)/(st.z||1),Math.max(.15,sz*.04)):Math.min(1,1.6/(st.z||1),Math.max(.15,sz*.035));
     for(let i=1;i<n-1;i++){const dx=x[i]-p[i*3],dy=y[i]-p[i*3+1],d=Math.hypot(dx,dy);if(d>lim){x[i]=p[i*3]+dx/d*lim;y[i]=p[i*3+1]+dy/d*lim}}
   }
   /* 새 획: 다듬은 점 사이를 센트리피털 캣멀-롬 곡선으로 촘촘히(화면 약 1px) 채운다.
@@ -734,7 +737,7 @@ $('#bBack').onclick=()=>{recStop();closeAll();$('#ed').hidden=true;$('#lib').hid
 /* 새 버전 적용: 홈 화면 앱(특히 아이패드)은 다시 열어도 페이지를 새로 읽지 않아 고친 내용이 오래 안 보였다.
    열 때와 다시 볼 때 서버의 APPV를 확인하고(sw.js는 ?chk 요청을 늘 서버에서 받아 캐시도 바꾼다),
    다르면 노트 목록 화면에서 동기화가 끝난 뒤 새로 읽는다. 노트를 쓰는 중에는 목록으로 나갈 때 바꾼다. APPV는 배포할 때마다 바꾼다 */
-const APPV='2026-12-18d';let updReady=false,updAt=0;
+const APPV='2026-12-18e';let updReady=false,updAt=0;
 async function updCheck(){
   if(SHOW||!location.protocol.startsWith('http')||Date.now()-updAt<60000)return;updAt=Date.now();
   try{const t=await(await fetch('./?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV){updReady=true;updTry()}}catch(e){}}
