@@ -170,8 +170,8 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .selbar{position:absolute;left:0;top:-54px;pointer-events:auto;display:flex;background:#1d1e22;border-radius:10px;overflow:hidden;box-shadow:0 4px 14px rgba(0,0,0,.25)}
 .selbox.low .selbar{top:auto;bottom:-62px}.selbox.in .selbar{top:8px;bottom:auto}
 .selbar .sc{padding:0 11px}.selbar i{display:block;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
-.writing .pgs,.writing .pg{touch-action:auto}   /* 글자 상자를 여는 동안은 종이의 터치 막기를 풀어야 아이패드 손글씨 입력이 상자에 닿는다 */
-.tedit{-webkit-user-select:text;user-select:text;touch-action:auto;position:absolute;margin:0;padding:0;border:0;outline:1.5px dashed var(--acc);outline-offset:4px;background:rgba(255,255,255,.85);font-family:"Noto Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.tedit:focus-visible{outline:1.5px dashed var(--acc)}
+/* 글자 상자는 종이(touch-action:none, 스크롤 칸) 밖 body에 fixed로 띄운다. 종이 안에 두면 아이패드 손글씨 입력이 막히거나 펜이 종이를 끈다 */
+.tedit{-webkit-user-select:text;user-select:text;touch-action:manipulation;position:fixed;z-index:20;margin:0;padding:0;border:0;outline:1.5px dashed var(--acc);outline-offset:4px;background:rgba(255,255,255,.85);font-family:"Noto Sans KR",system-ui,sans-serif;font-weight:400;line-height:1.4;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}.tedit:focus-visible{outline:1.5px dashed var(--acc)}
 .selbar button{border:0;background:transparent;color:#fff;font-size:14px;min-height:44px;padding:0 16px;white-space:nowrap}
 .pv{display:block;max-width:100%;max-height:220px;margin:0 auto 4px;border:1px solid var(--line);background:#fff}
 </style>
@@ -753,7 +753,7 @@ function curIdx(){
   return best;
 }
 function updInfo(){if(cur)$('#pgInfo').textContent=`${curIdx()+1} / ${cur.pages.length}`}
-let raf=0;for(const p of panes)p.sc.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;updInfo();follow()})});
+let raf=0;for(const p of panes)p.sc.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;updInfo();follow();tePos()})});
 
 /* 도구 막대 */
 // 굵기 버튼 그림: 위에서 내려온 펜(형광펜·지우개)과 종이에 그은 선
@@ -1037,11 +1037,11 @@ function teOpen(v,x,y){
   if(te.big&&!o&&!ls.get('scribTip',0)){ls.set('scribTip',1);toast('상자 안에 펜으로 쓰면 글자로 바뀌어요. 안 되면 아이패드 설정 → Apple Pencil → ‘손글씨 입력’을 켜 주세요.',6000)}
   el.className='tedit';el.value=o?o.t:'';el.rows=1;el.setAttribute('aria-label','글자 입력');te.el=el;
   el.oninput=tePos;el.onblur=teDone;el.onkeydown=e=>{if(e.key==='Escape')teDone()};
-  document.documentElement.classList.add('writing');v.el.append(el);if(o)redraw(v);tePos();el.focus({preventScroll:true});requestAnimationFrame(()=>el.scrollIntoView({block:'nearest'}))}
-function tePos(){if(!te)return;const s=te.v.el.clientWidth/te.v.pg.w,e=te.el;
-  Object.assign(e.style,{left:te.x*s+'px',top:te.y*s+'px',width:te.w*s+2+'px',fontSize:te.s*s+'px',color:te.c,height:'0'});e.style.height=Math.max(e.scrollHeight,te.big?Math.max(110,te.s*s*3):0)+'px'}
+  document.body.append(el);if(o)redraw(v);tePos();el.focus({preventScroll:true});requestAnimationFrame(()=>el.scrollIntoView({block:'nearest'}))}
+function tePos(){if(!te)return;const s=te.v.el.clientWidth/te.v.pg.w,e=te.el,R=te.v.el.getBoundingClientRect();
+  Object.assign(e.style,{left:R.left+te.x*s+'px',top:R.top+te.y*s+'px',width:te.w*s+2+'px',fontSize:te.s*s+'px',color:te.c,height:'0'});e.style.height=Math.max(e.scrollHeight,te.big?Math.max(110,te.s*s*3):0)+'px'}
 function teDone(){
-  if(!te)return;const{v,o,el,x,y,w,s,c}=te,pg=v.pg,t=el.value.replace(/\s+$/,'');te=null;document.documentElement.classList.remove('writing');el.onblur=null;el.remove();
+  if(!te)return;const{v,o,el,x,y,w,s,c}=te,pg=v.pg,t=el.value.replace(/\s+$/,'');te=null;el.onblur=null;el.remove();
   if(!o){if(t)edit(pg,()=>{(pg.texts=pg.texts||[]).push({id:uid(),x,y,w,s,c,t})})}
   else if(!t)edit(pg,()=>{pg.texts=pg.texts.filter(q=>q!==o)});
   else if(t!==o.t||s!==o.s||c!==o.c){const a={t,s,c};undo.push({t:'prop',pg,items:[{o,b:{t:o.t,s:o.s,c:o.c},a}]});Object.assign(o,a);redo=[];refresh(pg)}
