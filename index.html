@@ -479,10 +479,10 @@ function renderLib(){
   const F=folList();if(fol&&!F.includes(fol)){fol='';ls.set('fol','')}
   $('#fols').innerHTML=[['','전체',nbs.length],...F.map(f=>[f,f,nbs.filter(n=>n.folder===f).length])].map(([v,t,c])=>`<button class="fc${v===fol?' on':''}" data-f="${esc(v)}">${v?'<svg class="ic" viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>':''}${esc(t)}<span>${c}</span></button>`).join('')
     +(fol?'<button class="fc" data-a="edit">폴더 관리</button>':'')+'<button class="fc add" data-a="new">+ 새 폴더</button>';
-  const L=fol?nbs.filter(n=>n.folder===fol):nbs,g=$('#grid');
-  g.innerHTML=(fol?'':F.map(f=>{const c=nbs.filter(n=>n.folder===f).length;return `<div class="card fold" data-fold="${esc(f)}"><button class="cov fcov" aria-label="${esc(f)} 폴더 열기"><svg viewBox="0 0 64 52" aria-hidden="true"><path d="M4 8a4 4 0 014-4h16l6 6h26a4 4 0 014 4v4H4z" fill="#e0a92e"/><path d="M4 16h56v28a4 4 0 01-4 4H8a4 4 0 01-4-4z" fill="#f6c445"/></svg></button><div class="meta"><div><b>${esc(f)}</b><span>노트 ${c}권</span></div></div></div>`}).join(''))+L.map(n=>`<div class="card" data-id="${esc(n.id)}"><button class="cov" style="--c:${coverOf(n.id)}" data-open aria-label="${esc(n.title)} 열기"><canvas></canvas></button><div class="meta"><div><b>${esc(n.title)}</b><span>${n.pages.length}쪽 · ${fmt(n.updated)}${n.folder&&!fol?' · '+esc(n.folder):''}${n.rec?' · 녹음 '+n.rec.length:''}</span></div><button class="ib" data-menu aria-label="${esc(n.title)} 메뉴"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></button></div></div>`).join('');
+  const L=nbs.filter(n=>(n.folder||'')===fol),g=$('#grid');
+  g.innerHTML=(fol?'':F.map(f=>{const c=nbs.filter(n=>n.folder===f).length;return `<div class="card fold" data-fold="${esc(f)}"><button class="cov fcov" aria-label="${esc(f)} 폴더 열기"><svg viewBox="0 0 64 52" aria-hidden="true"><path d="M4 8a4 4 0 014-4h16l6 6h26a4 4 0 014 4v4H4z" fill="#e0a92e"/><path d="M4 16h56v28a4 4 0 01-4 4H8a4 4 0 01-4-4z" fill="#f6c445"/></svg></button><div class="meta"><div><b>${esc(f)}</b><span>노트 ${c}권</span></div></div></div>`}).join(''))+L.map(n=>`<div class="card" data-id="${esc(n.id)}"><button class="cov" style="--c:${coverOf(n.id)}" data-open aria-label="${esc(n.title)} 열기"><canvas></canvas></button><div class="meta"><div><b>${esc(n.title)}</b><span>${n.pages.length}쪽 · ${fmt(n.updated)}${n.rec?' · 녹음 '+n.rec.length:''}</span></div><button class="ib" data-menu aria-label="${esc(n.title)} 메뉴"><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></button></div></div>`).join('');
   $('.empty')?.remove();
-  if(!L.length)g.insertAdjacentHTML('afterend',`<p class="empty">${fol?'이 폴더에 노트가 없어요. 새 노트를 만들거나, 다른 노트의 ⋯ 버튼으로 옮겨 오세요.':'아직 노트가 없어요. 새 노트를 만들거나 PDF를 불러오세요.'}</p>`);
+  if(!L.length&&(fol||!F.length))g.insertAdjacentHTML('afterend',`<p class="empty">${fol?'이 폴더에 노트가 없어요. 새 노트를 만들거나, 다른 노트의 ⋯ 버튼으로 옮겨 오세요.':'아직 노트가 없어요. 새 노트를 만들거나 PDF를 불러오세요.'}</p>`);
   g.querySelectorAll('.card[data-id]').forEach(async c=>{
     const n=nbs.find(x=>x.id===c.dataset.id),pg=n&&n.pages[0];if(!pg)return;
     const cv=c.querySelector('canvas'),w=300;cv.width=w;cv.height=Math.round(w*pg.h/pg.w);
@@ -796,7 +796,7 @@ $('#bBack').onclick=()=>{recStop();closeAll();$('#ed').hidden=true;$('#lib').hid
 /* 새 버전 적용: 홈 화면 앱(특히 아이패드)은 다시 열어도 페이지를 새로 읽지 않아 고친 내용이 오래 안 보였다.
    열 때와 다시 볼 때 서버의 APPV를 확인하고(sw.js는 ?chk 요청을 늘 서버에서 받아 캐시도 바꾼다),
    다르면 노트 목록 화면에서 동기화가 끝난 뒤 새로 읽는다. 노트를 쓰는 중에는 목록으로 나갈 때 바꾼다. APPV는 배포할 때마다 바꾼다 */
-const APPV='2026-12-18k';let updReady=false,updAt=0;
+const APPV='2026-12-18l';let updReady=false,updAt=0;
 async function updCheck(){
   if(SHOW||!location.protocol.startsWith('http')||Date.now()-updAt<60000)return;updAt=Date.now();
   try{const t=await(await fetch('./?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV){updReady=true;updTry()}}catch(e){}}
