@@ -251,7 +251,7 @@ button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid va
 .row{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 #busy .box{text-align:center;font-weight:500}
 #ed .top button,#ed .tools button{-webkit-touch-callout:none}
-#tip{position:fixed;z-index:30;pointer-events:none;background:#1d1e22;color:#fff;font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;transition:opacity .12s}#tip.on{opacity:1}
+#tip{position:fixed;z-index:30;pointer-events:none;background:#1d1e22;color:#fff;font-size:13px;font-weight:600;padding:5px 10px;border-radius:8px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18);opacity:0;transition:opacity .4s}#tip.on{opacity:1;transition:opacity .1s}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1e22;color:#fff;padding:12px 18px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 </style>
 <input id="pgFile" type="file" accept="application/pdf,.pdf" hidden>
@@ -745,20 +745,22 @@ function save(pn=pane){const nb=pn.nb;if(!nb)return;nb.updated=Date.now();if(cas
     const w=tip.offsetWidth,h=tip.offsetHeight;let x=r.left+r.width/2-w/2,y=r.bottom+6;if(y+h>innerHeight-4)y=r.top-h-6;tip.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+'px';tip.style.top=y+'px'};
   const lab=b=>{const t=b&&(b.dataset.tip||b.getAttribute('aria-label'));return t&&!/^색 #/.test(t)?t:''};
   for(const b of document.querySelectorAll('#ed .top [title],#ed .tools [title]'))b.removeAttribute('title');
-  addEventListener('pointermove',e=>{if(e.pointerType==='touch'||e.buttons){if(on)hide();return}
+  addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'&&Date.now()<tapUntil)return;   // 눌러서 띄운 이름표는 펜·손가락이 조금 움직여도 두고 본다
+    if(e.pointerType==='touch'||e.buttons){if(on)hide();return}
     const b=e.target.closest&&e.target.closest('#ed .top button,#ed .tools button,#ed .top label');
     if(!b||!lab(b)){if(on)hide();return}
     if(b!==on){hide();on=b;b.removeAttribute('title');tm=setTimeout(()=>{if(on===b)show(b)},tip.classList.contains('on')?0:350)}},{passive:true});
-  /* 펜·손가락으로 버튼을 누르면 이름표를 1.5초 띄운다(호버가 안 되는 아이패드, 2026-12-18 iPad Air 5세대). 창이나 굵기 띠가 열리는 버튼은 띄우지 않는다 */
-  let lastPT='mouse',tapT=0;addEventListener('pointerdown',e=>{lastPT=e.pointerType;clearTimeout(tapT);hide()},true);
+  /* 펜·손가락으로 버튼을 누르면 이름표를 2.5초 띄우고 천천히 지운다(호버가 안 되는 아이패드, 2026-12-18 iPad Air 5세대: 1.5초는 번쩍하고 사라지는 느낌).
+     그동안은 다른 곳을 누를 때만 지운다. 창이나 굵기 띠가 열리는 버튼은 띄우지 않는다 */
+  let lastPT='mouse',tapT=0,tapUntil=0;addEventListener('pointerdown',e=>{lastPT=e.pointerType;clearTimeout(tapT);tapUntil=0;hide()},true);
   addEventListener('click',e=>{const b=lastPT!=='mouse'&&e.target.closest&&e.target.closest('#ed .top button,#ed .tools button');if(!b||!lab(b))return;
-    setTimeout(()=>{if(!$('#modal').hidden||!$('#sizes').hidden||!document.contains(b))return;clearTimeout(tm);clearTimeout(tapT);on=b;b.removeAttribute('title');show(b);tapT=setTimeout(()=>{if(on===b)hide()},1500)},30)});
-  addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});addEventListener('scroll',hide,true);document.addEventListener('visibilitychange',hide)}
+    setTimeout(()=>{if(!$('#modal').hidden||!$('#sizes').hidden||!document.contains(b))return;clearTimeout(tm);clearTimeout(tapT);on=b;b.removeAttribute('title');show(b);tapUntil=Date.now()+2500;tapT=setTimeout(()=>{tapUntil=0;if(on===b)hide()},2500)},30)});
+  addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()});addEventListener('scroll',()=>{if(Date.now()>=tapUntil)hide()},true);document.addEventListener('visibilitychange',hide)}
 $('#bBack').onclick=()=>{recStop();closeAll();$('#ed').hidden=true;$('#lib').hidden=false;renderLib();renderCal();sync();updTry()};
 /* 새 버전 적용: 홈 화면 앱(특히 아이패드)은 다시 열어도 페이지를 새로 읽지 않아 고친 내용이 오래 안 보였다.
    열 때와 다시 볼 때 서버의 APPV를 확인하고(sw.js는 ?chk 요청을 늘 서버에서 받아 캐시도 바꾼다),
    다르면 노트 목록 화면에서 동기화가 끝난 뒤 새로 읽는다. 노트를 쓰는 중에는 목록으로 나갈 때 바꾼다. APPV는 배포할 때마다 바꾼다 */
-const APPV='2026-12-18i';let updReady=false,updAt=0;
+const APPV='2026-12-18j';let updReady=false,updAt=0;
 async function updCheck(){
   if(SHOW||!location.protocol.startsWith('http')||Date.now()-updAt<60000)return;updAt=Date.now();
   try{const t=await(await fetch('./?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV){updReady=true;updTry()}}catch(e){}}
