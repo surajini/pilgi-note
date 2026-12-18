@@ -730,7 +730,18 @@ function closePane(pn){teDone();clearSel();flush(pn);wipe(pn);const gone=new Set
 function closeAll(){for(const p of panes)if(p.nb)closePane(p);cur=null}
 function flush(only){if(!only)teDone();for(const p of panes)if((!only||p===only)&&p.nb&&p.saveT){clearTimeout(p.saveT);p.saveT=0;dbPut(p.nb)}}
 function save(pn=pane){const nb=pn.nb;if(!nb)return;nb.updated=Date.now();if(cast)cast.ver++;syLater();clearTimeout(pn.saveT);pn.saveT=setTimeout(()=>{pn.saveT=0;dbPut(nb)},500)}
-$('#bBack').onclick=()=>{recStop();closeAll();$('#ed').hidden=true;$('#lib').hidden=false;renderLib();renderCal();sync()};
+$('#bBack').onclick=()=>{recStop();closeAll();$('#ed').hidden=true;$('#lib').hidden=false;renderLib();renderCal();sync();updTry()};
+/* 새 버전 적용: 홈 화면 앱(특히 아이패드)은 다시 열어도 페이지를 새로 읽지 않아 고친 내용이 오래 안 보였다.
+   열 때와 다시 볼 때 서버의 APPV를 확인하고(sw.js는 ?chk 요청을 늘 서버에서 받아 캐시도 바꾼다),
+   다르면 노트 목록 화면에서 동기화가 끝난 뒤 새로 읽는다. 노트를 쓰는 중에는 목록으로 나갈 때 바꾼다. APPV는 배포할 때마다 바꾼다 */
+const APPV='2026-12-18d';let updReady=false,updAt=0;
+async function updCheck(){
+  if(SHOW||!location.protocol.startsWith('http')||Date.now()-updAt<60000)return;updAt=Date.now();
+  try{const t=await(await fetch('./?chk='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV){updReady=true;updTry()}}catch(e){}}
+function updTry(){
+  if(!updReady||!$('#ed').hidden)return;
+  Promise.resolve(syRun).catch(()=>{}).finally(()=>setTimeout(()=>{if(updReady&&$('#ed').hidden&&!syRun&&!rec)location.reload()},1500))}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updCheck()});
 
 /* ---------- 나란히 보기 ----------
    nb.sol: 이 노트에서 자른 문제를 붙이는 풀이 노트의 id */
@@ -1831,6 +1842,7 @@ winMode();addEventListener('resize',winMode);
 let instEv=null;
 if(!window.claude){
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+  updCheck();
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('#bInst').hidden=false});
   addEventListener('appinstalled',()=>{instEv=null;$('#bInst').hidden=true});
   if(isIOS&&!standalone)$('#bInst').hidden=false;

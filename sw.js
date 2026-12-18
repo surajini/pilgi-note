@@ -34,6 +34,7 @@ self.addEventListener('fetch', e => {
     if (res.ok) { const copy = res.clone(); await (await caches.open(CACHE)).put(key, copy); }
     return res;
   };
+  if (own && url.searchParams.has('chk')) { e.respondWith(fresh()); return; }  // 새 버전 확인(index.html의 updCheck): 늘 서버에서 받고 캐시도 바꾼다
   if (own) {
     const net = fresh();
     e.waitUntil(net.catch(() => {}));
