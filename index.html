@@ -370,6 +370,18 @@ function inkPts(st){
     const sz=Math.hypot(c-a,e-b),lim=st.v?(inkLive?Math.min(1.2,(st.d?1.6:1.1)/(st.z||1),Math.max(.15,sz*.035)):Math.min(3,(st.d?3:2.6)/(st.z||1),Math.max(.2,sz*.05))):Math.min(1,1.6/(st.z||1),Math.max(.15,sz*.035));
     for(let i=1;i<n-1;i++){const dx=x[i]-p[i*3],dy=y[i]-p[i*3+1],d=Math.hypot(dx,dy);if(d>lim){x[i]=p[i*3]+dx/d*lim;y[i]=p[i*3+1]+dy/d*lim}}
   }
+  /* 새 획: 다듬은 점 사이를 센트리피털 캣멀-롬 곡선으로 촘촘히(화면 약 1px) 채운다.
+     빠르게 쓰면 점이 듬성듬성 와서, 점끼리 바로 이으면 확대했을 때 짧은 직선을 이은 듯 각지고 만년필 굵기도 마디마다 달라 보인다 */
+  if(st.v&&!shape&&n>2){const step=1/(st.z||1),X=[],Y=[],Wd=[],P=i=>{i=Math.max(0,Math.min(n-1,i));return[x[i],y[i]]};
+    for(let i=0;i<n-1;i++){const[x0,y0]=i?P(i-1):[2*x[0]-x[1],2*y[0]-y[1]],[x1,y1]=P(i),[x2,y2]=P(i+1),[x3,y3]=i+2<n?P(i+2):[2*x[n-1]-x[n-2],2*y[n-1]-y[n-2]];
+      const e=1e-6,d0=Math.sqrt(Math.hypot(x1-x0,y1-y0))+e,d1=Math.sqrt(Math.hypot(x2-x1,y2-y1))+e,d2=Math.sqrt(Math.hypot(x3-x2,y3-y2))+e;
+      const tx1=((x1-x0)/d0-(x2-x0)/(d0+d1)+(x2-x1)/d1)*d1,ty1=((y1-y0)/d0-(y2-y0)/(d0+d1)+(y2-y1)/d1)*d1,
+            tx2=((x2-x1)/d1-(x3-x1)/(d1+d2)+(x3-x2)/d2)*d1,ty2=((y2-y1)/d1-(y3-y1)/(d1+d2)+(y3-y2)/d2)*d1;
+      const m=Math.min(48,Math.max(1,Math.ceil(Math.hypot(x2-x1,y2-y1)/step)));
+      for(let k=0;k<m;k++){const t=k/m,t2=t*t,t3=t2*t,h00=2*t3-3*t2+1,h10=t3-2*t2+t,h01=-2*t3+3*t2,h11=t3-t2;
+        X.push(h00*x1+h10*tx1+h01*x2+h11*tx2);Y.push(h00*y1+h10*ty1+h01*y2+h11*ty2);
+        const W0=w[Math.max(0,i-1)],W1=w[i],W2=w[i+1],W3=w[Math.min(n-1,i+2)];Wd.push(Math.max(0,h00*W1+h10*(W2-W0)/2+h01*W2+h11*(W3-W1)/2))}}   // 굵기도 같은 곡선으로 잇는다
+    X.push(x[n-1]);Y.push(y[n-1]);Wd.push(w[n-1]);x=Float32Array.from(X);y=Float32Array.from(Y);w=Float32Array.from(Wd);n=X.length}
   for(let i=0;i<n;i++)w[i]=wid(st,w[i]);
   return{x,y,w,n,flat}}
 function curve(ctx,{x,y,n}){ctx.beginPath();ctx.moveTo(x[0],y[0]);for(let i=1;i<n-1;i++)ctx.quadraticCurveTo(x[i],y[i],(x[i]+x[i+1])/2,(y[i]+y[i+1])/2);ctx.lineTo(x[n-1]+(n===1?.1:0),y[n-1])}
