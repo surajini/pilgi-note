@@ -1162,7 +1162,11 @@ async function finishCrop(a){
 }
 
 for(const pn of panes){pn.box.addEventListener('mousedown',e=>{if(!e.target.closest('.tedit'))e.preventDefault()});   // 새로 연 글자 상자의 초점을 빼앗지 않게
-  pn.box.addEventListener('pointerdown',e=>down(e,pn),{passive:false})}
+  pn.box.addEventListener('pointerdown',e=>down(e,pn),{passive:false});
+  /* 아이패드 손글씨 입력(Scribble)이 켜져 있으면 펜 획마다 글씨인지 먼저 따져서 빠르게 이어 쓴 획을 삼키거나 늦게 넘긴다.
+     종이 위의 펜 터치는 앱이 쓴다고 알려(touchstart·touchmove 막기) 끼어들지 못하게 한다. 포인터 이벤트는 그대로 온다 */
+  const noScrib=e=>{if(e.target.closest('.selbar,button,a,input,textarea'))return;for(const t of e.changedTouches)if(t.touchType==='stylus'){e.preventDefault();return}};
+  pn.box.addEventListener('touchstart',noScrib,{passive:false});pn.box.addEventListener('touchmove',noScrib,{passive:false})}
 function down(e,pn){
   lastPT=e.pointerType;if(e.target.closest('.selbar,.tedit'))return;
   if(pick&&e.target.closest('.pg')){e.preventDefault();return pickAt(e)}
